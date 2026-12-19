@@ -43,13 +43,18 @@ const ITEMS := [
 		"desc": "深秋霜后的枯林小径：残叶、乌鸦、会唱歌的树，走到尽头雷雨散开；路分十二段，一段一景一声音",
 		"scene": "res://autumn.tscn",
 	},
+	{
+		"title": "Flying Fortress · 飞行堡垒",
+		"desc": "B-17 机舱里的铝制通道，舷窗外云海、编队、探照灯与高炮火；路分十四段，从熄灯怠速一路走到震耳欲聋",
+		"scene": "res://flying.tscn",
+	},
 ]
 
 const ITEM_X := 300.0
 const ITEM_W := 680.0
-const ITEM_H := 50.0
-const ITEM_Y0 := 232.0
-const ITEM_GAP := 52.0
+const ITEM_H := 44.0
+const ITEM_Y0 := 230.0
+const ITEM_GAP := 45.0
 
 var sel := 0
 var font: SystemFont
@@ -123,7 +128,7 @@ func _draw() -> void:
 	draw_string(font, Vector2((1280.0 - sw) * 0.5, 204.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.45, 0.52, 0.60))
 
 	# 分割线
-	draw_line(Vector2(400, 232), Vector2(880, 232), Color(0.18, 0.22, 0.28), 1.0)
+	draw_line(Vector2(400, 222), Vector2(880, 222), Color(0.18, 0.22, 0.28), 1.0)
 
 	# 列表
 	for i in ITEMS.size():
@@ -133,17 +138,17 @@ func _draw() -> void:
 			draw_rect(r, Color(0.075, 0.10, 0.135, 0.95))
 			draw_rect(Rect2(r.position.x, r.position.y, 4, r.size.y), Color(0.42, 0.72, 0.95))
 		# 序号
-		draw_string(font, Vector2(r.position.x + 26, r.position.y + 33), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
+		draw_string(font, Vector2(r.position.x + 26, r.position.y + 29), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
 			Color(0.42, 0.72, 0.95) if act else Color(0.34, 0.40, 0.48))
 		# 标题
 		var tcol := Color(0.94, 0.97, 1.0) if act else Color(0.62, 0.69, 0.78)
-		draw_string(font, Vector2(r.position.x + 66, r.position.y + 24), str(ITEMS[i]["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, tcol)
+		draw_string(font, Vector2(r.position.x + 66, r.position.y + 21), str(ITEMS[i]["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, tcol)
 		# 说明
 		var dcol := Color(0.56, 0.64, 0.72) if act else Color(0.38, 0.44, 0.52)
-		draw_string(font, Vector2(r.position.x + 66, r.position.y + 43), str(ITEMS[i]["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dcol)
+		draw_string(font, Vector2(r.position.x + 66, r.position.y + 38), str(ITEMS[i]["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dcol)
 		# 选中标记
 		if act:
-			draw_string(font, Vector2(r.position.x + r.size.x - 42, r.position.y + 32), "▸", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.42, 0.72, 0.95))
+			draw_string(font, Vector2(r.position.x + r.size.x - 42, r.position.y + 28), "▸", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.42, 0.72, 0.95))
 
 	# 底部操作提示
 	var hint := "↑ ↓ 或 W/S 选择     Enter / 空格 进入     Esc 退出     （也可以鼠标点）"

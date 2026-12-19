@@ -1,4 +1,4 @@
-# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步
+# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒
 
 Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即可，先进入**开始菜单**。
 
@@ -6,7 +6,7 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 
 ## 开始菜单（menu.tscn，工程主场景）
 
-- 黑底纯文字列表，八个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）。
+- 黑底纯文字列表，九个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）。
 - `↑ ↓` 或 `W / S` 选择，`Enter` 或 `空格` 进入，`Esc` 退出；也可以直接用鼠标点。
 - 两个游戏里按 `Esc` 都回到菜单。
 
@@ -86,6 +86,27 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 - 世界 x：`START_X=120`、每段 560，共 12 段到 6840；**走进哪一段，声音就切到那一段的预设**（10 层：Distant Thunder / Wind / Wind+Birds / Footsteps / Forest Tone / Tree / Tree / Crows / Rain / Rustling Leaves）。注：冥想室（第 1 段）和 Zeroed（第 9 段）原站预设值全为 0，是静音；静音段 `calm=1`，风、落叶、涟漪全部停住。
 - 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
 - 声音：`data/autumn.json`（从 `cfg/autumnWalkSoundscapeGenerator.js` 转出，12 预设）+ `audio/AUTUMN/` 的 20 个 ogg（约 16.7 MB）。
+## Flying Fortress · 飞行堡垒（flying.tscn）
+
+- 画面：玩家提着手电，在 B-17 的铝制机身通道里从机头一路走到机尾（全部代码绘制）——灰绿铝蒙皮、横竖接缝与成排铆钉、弧形隔框、方形舷窗切出外面的天空、顶部管线和暖黄吊灯、地板格栅；舷窗外能看到流动的云层、机翼、旋转的螺旋桨模糊盘、四发重型轰炸机编队剪影。
+- **14 段路按叙事重排**（方案 B），段落名 / 预设名 / 场景联动：
+  1 机库·熄灯 Meditation Room（全零静音：机舱全暗、外面几乎全黑，云/桨叶/碎片全部定格）
+  2 引擎暖机 Hoverfly（拂晓灰蓝天，四台发动机怠速慢转，机身轻微抖动，电台小灯闪烁）
+  3 起飞 White（白昼强光、云面发白，机身抖动加快）
+  4 云海巡航 Pink（粉霞云海、云层密集）
+  5 沙暴航线 Brown（黄褐沙暴、能见度差，整机颠簸最明显）
+  6 驾驶舱 Cockpit View（墙面上出现整块驾驶舱仪表盘：六块发光指针仪表、拨动开关、驾驶盘、顶部状态灯）
+  7 飞行堡垒 B-17 Flying Fortress（晴空、大队编队从各个舷窗外掠过）
+  8 开放的弹舱 Open Bay（地板中间敞开 380px，下方露出云海、下坠的炸弹与上升气流，炸弹架挂在缺口边缘）
+  9 超级堡垒 B-29 Superfortress（更高更冷的天、另一支编队）
+  10 塔台频道 ATC Comms（引擎全停、机身不抖：滑翔感；墙上出现整台无线电——频率窗、旋钮、喇叭格栅、挂着的耳机，绿色声波弧线从台面向上扩散）
+  11 夜间轰炸 Night Bombing（黑夜星空、探照灯光柱对齐舷窗扫过、高炮火明灭、红色应急灯闪动）
+  12 战争档案 WW2 Archives（旧胶片效果：棕褐罩色、颗粒、竖向划痕、四角暗角、轻微闪烁）
+  13 停车·寂静 Zeroed（全零静音：全暗、引擎全停、一切定格）
+  14 真实原声 The Real Thing !!! very LOUD（全开：红色火天、探照灯+密集高炮、编队、最剧烈的机身震动和红色应急灯）
+- 世界 x：`START_X=120`、每段 560，共 14 段到 7960；**走进哪一段，声音就切到那一段的预设**（10 层：Rumble / Props×7 / Radio×2）。注：冥想室（第 1 段）和 Zeroed（第 13 段）原站预设值全为 0，是静音；静音段 `calm=1`，云、螺旋桨、高炮、沙暴、弹舱气流全部停住。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
+- 声音：`data/flying.json`（从 `cfg/propellerNoiseGenerator.js` 转出，14 预设）+ `audio/FORTRESS/` 的 20 个 ogg（约 4.8 MB）。
 ## Dark Dungeon · 蓝鲸（dungeon.tscn）
 
 - 画面：幽暗的地牢——洞顶石钟乳剪影、远壁、石板地面、飘着的尘埃微光；**上空有一只半透明的蓝色鲸鱼在游荡**：跟着相机左右缓慢巡游（约 40 秒一个来回）、上下轻微起伏、随游动方向轻微倾斜并翻转朝向、胸鳍缓慢扇动；**每隔 5~10 秒张开一次嘴**（下颚绕铰点转开约 26°，露出暗色口腔和舌头），张嘴时嘴边冒泡泡、头顶喷水孔喷一小股水汽，合上后过一会儿再张。
@@ -203,6 +224,7 @@ game2d/
 ├─ dungeon.tscn        Dark Dungeon 蓝鲸
 ├─ berber.tscn         Berber Tent 月下帐篷
 ├─ autumn.tscn         Autumn Walk 秋日漫步
+├─ flying.tscn         Flying Fortress 飞行堡垒
 ├─ user_text.json      留言数据（只读）
 ├─ data/thunder.json   从 cfg/thunderNoiseGenerator.js 转出来的配置（图层标签、预设、20 条音频路径）
 ├─ data/blackhole.json 从 cfg/intergalacticSoundscapeGenerator.js 转出来的配置
@@ -213,6 +235,8 @@ game2d/
 ├─ audio/DUNGEON/      20 个 ogg
 ├─ data/berber.json    从 cfg/berberTentSoundscapeGenerator.js 转出来的配置（12 预设）
 ├─ data/autumn.json    从 cfg/autumnWalkSoundscapeGenerator.js 转出来的配置（12 预设）
+├─ data/flying.json    从 cfg/propellerNoiseGenerator.js 转出来的配置（14 预设）
+├─ audio/FORTRESS/     20 个 ogg，约 4.8 MB（PROPELLER 原样拷入）
 ├─ audio/AUTUMN/       20 个 ogg，约 16.7 MB（AUTUMNWALK 原样拷入）
 ├─ audio/BERBER/       20 个 ogg
 ├─ audio/FIREWORKS/    20 个 ogg
@@ -246,6 +270,9 @@ game2d/
    ├─ aw_main.gd       Autumn Walk：段落判定、按叙事顺序取 12 个预设、相机/手电/留言
    ├─ aw_world.gd      秋林：12 段环境参数（风/雨/鸟/鸦/歌树/蘑菇/霜/远雷/雾/静止）+ 全代码绘制
    ├─ aw_hud.gd        秋日版 HUD（段落 N/12、段落名、预设名、手电状态）
+   ├─ ff_main.gd       Flying Fortress：段落判定、按叙事顺序取 14 个预设、相机/震动/手电/留言
+   ├─ ff_world.gd      机舱世界：14 段环境参数（天色/舱内亮度/震动/桨速/编队/探照灯/高炮/沙暴/电流/胶片/弹舱/驾驶舱）+ 全代码绘制
+   ├─ ff_hud.gd        机舱版 HUD（段落 N/14、段落名、预设名、手电状态）
    ├─ text_store.gd    读 user_text.json（两个游戏共用）
    ├─ audio_engine.gd  myNoise 播放逻辑（A/B 交叉、v³ 音量、预设）
    ├─ scenery.gd       天空/云/远山/地面/水洼/树/草/岩檐
