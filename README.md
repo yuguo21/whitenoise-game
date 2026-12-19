@@ -7,8 +7,9 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 ## 开始菜单（menu.tscn，工程主场景）
 
 - 黑底纯文字列表，十个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）、`Dark Seas · 暗夜之海`（`res://darkseas.tscn`）。
-- **双击进入**：鼠标双击（或触屏连续轻点两下同一项，约 0.38 秒内）进入该世界；键盘 `↑ ↓` / `W S` 选择，`Enter` / `空格` 进入，`Esc` 退出。
-- **单击拖动滑动列表**：按住（鼠标左键或单指）上下拖动即可滚动列表，松手有惯性；滚轮也行。10 项超出可视区（列表区 y 228~628），右侧有滚动条和 ▲▼ 提示。轻点一下只选中不进入。触摸屏会模拟一份鼠标事件，菜单在触摸后 0.9 秒内忽略鼠标事件，避免一次轻点被误判成双击；列表绘制在带 `clip_contents` 的子 Control（`scripts/menu_list.gd`）里，只画可视部分。
+- **双击进入**：鼠标双击（或触屏连续轻点两下同一项，0.5 秒内）进入该世界；键盘 `↑ ↓` / `W S` 选择，`Enter` / `空格` 进入，`Esc` 退出。
+- **单击拖动滑动列表**：按住（鼠标左键或单指）上下拖动即可滚动列表，松手有惯性；滚轮也行。10 项超出可视区（列表区 y 228~628），右侧有滚动条和 ▲▼ 提示。轻点一下只选中不进入。列表绘制在带 `clip_contents` 的子 Control（`scripts/menu_list.gd`）里，只画可视部分。
+- 触摸屏坑：华为手机上系统模拟的鼠标事件（`device=-1`）**比触摸事件先到**，所以菜单在触摸屏设备上（`DisplayServer.is_touchscreen_available()`）整体忽略鼠标事件、只处理 `ScreenTouch / ScreenDrag`，桌面才走鼠标分支；否则一次轻点会被先处理成鼠标按下、触摸抬起又对不上号，导致拖动失效。
 - 游戏里按 `Esc` 都回到菜单。
 
 ## Black Hole · 夜路（blackhole.tscn）

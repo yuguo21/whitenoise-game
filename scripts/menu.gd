@@ -63,8 +63,7 @@ const ITEM_GAP := 50.0
 const LIST_TOP := 228.0
 const LIST_H := 400.0
 const DRAG_THRESH := 8.0
-const TAP_MS := 380
-const TOUCH_GRACE_MS := 900
+const TAP_MS := 500
 
 var sel := 0
 var scroll := 0.0
@@ -82,7 +81,6 @@ var _last_pos := Vector2.ZERO
 var _press_scroll := 0.0
 var _last_move_msec := 0
 var _vscroll := 0.0
-var _last_touch_msec := -1000000
 var _last_click_msec := -1000000
 var _last_click_pos := Vector2.ZERO
 var _entered := false
@@ -234,8 +232,10 @@ func _wheel(dy: float) -> void:
 	scroll = clampf(scroll + dy, 0.0, max_scroll)
 	_sync()
 
-func _touch_recent() -> bool:
-	return Time.get_ticks_msec() - _last_touch_msec < TOUCH_GRACE_MS
+func _mouse_from_touch() -> bool:
+	# 触摸屏上系统会模拟一份鼠标事件（而且它比触摸事件先到），整个忽略鼠标、只认触摸；
+	# 桌面（没有触摸屏）才走鼠标分支
+	return DisplayServer.is_touchscreen_available()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -255,7 +255,6 @@ func _input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				get_tree().quit()
 	elif event is InputEventScreenTouch:
-		_last_touch_msec = Time.get_ticks_msec()
 		if event.pressed:
 			if not _pressed:
 				_begin("touch", event.position, event.index)
@@ -263,12 +262,10 @@ func _input(event: InputEvent) -> void:
 			if _pressed and _kind == "touch" and event.index == _touch_index:
 				_end(event.position)
 	elif event is InputEventScreenDrag:
-		_last_touch_msec = Time.get_ticks_msec()
 		if _pressed and _kind == "touch" and event.index == _touch_index:
 			_move(event.position)
 	elif event is InputEventMouseButton:
-		# 触摸屏会再模拟一份鼠标事件，刚触摸过的这段时间直接忽略鼠标，避免一次轻点被当成双击
-		if _touch_recent():
+		if _mouse_from_touch():
 			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_wheel(-50.0)
@@ -290,7 +287,7 @@ func _input(event: InputEvent) -> void:
 				if _pressed and _kind == "mouse":
 					_end(event.position)
 	elif event is InputEventMouseMotion:
-		if _touch_recent():
+		if _mouse_from_touch():
 			return
 		if _pressed and _kind == "mouse":
 			if (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
