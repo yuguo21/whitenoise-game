@@ -41,9 +41,14 @@ func _debug_hold(d: float) -> void:
 func _idle_pos() -> Vector2:
 	return Vector2(100.0, size.y - 160.0)
 
-## 底部按钮条那块让给按钮，不抢
+## 底部按钮条那块让给按钮；调音面板展开时面板区域也让给滑块，不抢
 func _blocked(pos: Vector2) -> bool:
-	return pos.y >= size.y - IGNORE_BOTTOM
+	if pos.y >= size.y - IGNORE_BOTTOM:
+		return true
+	var cb := get_parent()
+	if cb != null and cb.has_method("blocks_touch") and cb.blocks_touch(pos):
+		return true
+	return false
 
 func _press(pos: Vector2, pointer: int) -> void:
 	active = true

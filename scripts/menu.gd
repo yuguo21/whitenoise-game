@@ -54,6 +54,11 @@ const ITEMS := [
 		"desc": "深夜的海边：月亮、层叠海浪、停泊的帆船、幽灵船与风暴；路分九段，从无风夜海一路走到风暴与死寂",
 		"scene": "res://darkseas.tscn",
 	},
+	{
+		"title": "Cinematic East · 东方电影",
+		"desc": "山门、雪原、桃林、战鼓城关、鸟居、灯笼宫墙、巨佛、东方帝国与天灯；路分十四段，一段一景一声",
+		"scene": "res://cinematic.tscn",
+	},
 ]
 
 const ITEM_X := 300.0
@@ -71,6 +76,7 @@ var max_scroll := 0.0
 var font: SystemFont
 var list_view: Control
 var _hover := -1
+var items: Array = []
 
 var _pressed := false
 var _drag := false
@@ -99,15 +105,21 @@ func _ready() -> void:
 	list_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(list_view)
 	list_view.font = font
-	list_view.items = ITEMS
+	# 手工做的 11 个 + data/nw_index.json 里其余全部生成器（每个生成器一个场景）
+	items = ITEMS.duplicate()
+	if FileAccess.file_exists("res://data/nw_index.json"):
+		var fj = JSON.parse_string(FileAccess.get_file_as_string("res://data/nw_index.json"))
+		if typeof(fj) == TYPE_ARRAY:
+			items.append_array(fj)
+	list_view.items = items
 
-	var content_h := float(ITEMS.size() - 1) * ITEM_GAP + ITEM_H
+	var content_h := float(items.size() - 1) * ITEM_GAP + ITEM_H
 	max_scroll = maxf(0.0, content_h - LIST_H)
 
 	# 调试截图：-- --save:menu.png（可选 --sel:1、--scroll:40）
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sel:"):
-			sel = clampi(int(a.split(":")[1]), 0, ITEMS.size() - 1)
+			sel = clampi(int(a.split(":")[1]), 0, items.size() - 1)
 			scroll = clampf(float(sel) * ITEM_GAP, 0.0, max_scroll)
 		if a.begins_with("--scroll:"):
 			scroll = clampf(float(a.split(":")[1]), 0.0, max_scroll)
@@ -142,7 +154,7 @@ func _item_at(p: Vector2) -> int:
 	if rel < 0.0:
 		return -1
 	var i := int(floor(rel / ITEM_GAP))
-	if i < 0 or i >= ITEMS.size():
+	if i < 0 or i >= items.size():
 		return -1
 	if rel - float(i) * ITEM_GAP > ITEM_H:
 		return -1
@@ -168,7 +180,7 @@ func _go() -> void:
 	if _entered:
 		return
 	_entered = true
-	var s := str(ITEMS[sel]["scene"])
+	var s := str(items[sel]["scene"])
 	if ResourceLoader.exists(s):
 		get_tree().change_scene_to_file(s)
 	else:
@@ -241,12 +253,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_UP, KEY_W:
-				sel = (sel + ITEMS.size() - 1) % ITEMS.size()
+				sel = (sel + items.size() - 1) % items.size()
 				_vscroll = 0.0
 				_ensure_visible()
 				_sync()
 			KEY_DOWN, KEY_S:
-				sel = (sel + 1) % ITEMS.size()
+				sel = (sel + 1) % items.size()
 				_vscroll = 0.0
 				_ensure_visible()
 				_sync()

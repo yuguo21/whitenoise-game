@@ -16,6 +16,8 @@ var btn_quit: Button
 var btn_lamp: Button
 var btn_timer: Button
 var btn_auto: Button
+var btn_tune: Button
+var tune_panel: Control
 
 var lamp_on := true
 var auto_on := false
@@ -47,11 +49,20 @@ func _ready() -> void:
 	btn_timer.pressed.connect(_on_timer)
 	btn_auto = _make_btn("自动走路：关")
 	btn_auto.pressed.connect(_on_auto)
-	for b in [btn_quit, btn_lamp, btn_timer, btn_auto]:
+	btn_tune = _make_btn("调音：开")
+	btn_tune.pressed.connect(_on_tune)
+	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune]:
 		box.add_child(b)
 	_refresh_lamp()
 	_refresh_auto()
 	_refresh_timer()
+
+	# 公共调音面板（音频一 ~ 音频十）：默认展开，点「调音」按钮收起/展开
+	tune_panel = Control.new()
+	tune_panel.set_script(load("res://scripts/audio_panel.gd"))
+	tune_panel.size = size
+	add_child(tune_panel)
+	_refresh_tune()
 
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()
@@ -86,6 +97,10 @@ func _sb(bg: Color, border: Color) -> StyleBoxFlat:
 func _process(dt: float) -> void:
 	# 跟着窗口底部走（按钮文字变长变短时也重新对齐）
 	box.position = Vector2(MARGIN_X, size.y - MARGIN_BOTTOM - box.size.y)
+	if tune_panel != null:
+		tune_panel.size = size
+		# 面板放右上角：右边距 20，上边距 20
+		tune_panel.place(Vector2(size.x - 20.0, 20.0 + tune_panel.panel_size().y))
 
 	# 定时退出倒计时
 	if timer_idx > 0:
@@ -120,6 +135,21 @@ func _on_timer() -> void:
 	_shown_sec = -1
 	_refresh_timer()
 
+func _on_tune() -> void:
+	if tune_panel == null:
+		return
+	tune_panel.visible = not tune_panel.visible
+	_refresh_tune()
+
+func _refresh_tune() -> void:
+	var on := tune_panel != null and tune_panel.visible
+	btn_tune.text = "调音：开" if on else "调音：关"
+	btn_tune.add_theme_color_override("font_color", Color(0.92, 0.88, 0.60) if on else Color(0.62, 0.68, 0.76))
+
+## 给 touch_pad 用：触点落在调音面板上时不触发摇杆
+func blocks_touch(pos: Vector2) -> bool:
+	return tune_panel != null and tune_panel.visible and tune_panel.contains_point(pos)
+
 # ---------- 调试：--press:auto / lamp / timer（等同于用鼠标点一下按钮） ----------
 
 func debug_press(which: String) -> void:
@@ -127,6 +157,7 @@ func debug_press(which: String) -> void:
 		"lamp": _on_lamp()
 		"auto": _on_auto()
 		"timer": _on_timer()
+		"tune": _on_tune()
 		"back": _on_back()
 
 # ---------- 外部同步（快捷键改了状态时调用） ----------

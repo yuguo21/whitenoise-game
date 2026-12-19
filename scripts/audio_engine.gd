@@ -15,6 +15,7 @@ var master := 0.72
 var playing := false
 var fade_in := 1.0        # 启动时 1 秒淡入
 var switches := 0         # A/B 换流次数（调试用）
+var overrides := {}       # 手动调音覆盖：图层下标 -> 0..1；切段/换状态时由调音面板 clear_overrides() 清空
 
 func load_generator(path: String) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -23,8 +24,12 @@ func load_generator(path: String) -> bool:
 		return false
 	var parsed = JSON.parse_string(f.get_as_text())
 	f.close()
+	return load_cfg(parsed)
+
+## 直接传配置字典（nw_main 的合并 JSON 里 audio 节点就是标准配置）
+func load_cfg(parsed) -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("a"):
-		push_error("配置格式不对：" + path)
+		push_error("配置格式不对")
 		return false
 	cfg = parsed
 
@@ -79,12 +84,30 @@ func preset_vec(name: String) -> Array:
 func set_level(i: int, v: float) -> void:
 	if i < 0 or i >= levels.size():
 		return
-	levels[i] = clampf(v, 0.0, 0.99)
+	levels[i] = clampf(v, 0.0, 1.0)
 	bands[i]["target"] = pow(levels[i], 3.0) * master * fade_in
 
 func set_levels(v: Array) -> void:
 	for i in levels.size():
+		# 被用户手动调过的层先保持手动值，等切段/换状态 clear_overrides() 后恢复跟预设走
+		if overrides.has(i):
+			continue
 		set_level(i, 0.0 if i >= v.size() else float(v[i]))
+
+## 调音面板手动设某层（0..1），会覆盖预设值直到切段/换状态
+func set_user_level(i: int, v: float) -> void:
+	if i < 0 or i >= levels.size():
+		return
+	var val := clampf(v, 0.0, 1.0)
+	overrides[i] = val
+	set_level(i, val)
+
+## 切段/换状态：清空手动覆盖，重新以新预设为准
+func clear_overrides() -> void:
+	if overrides.is_empty():
+		return
+	overrides.clear()
+	refresh_targets()
 
 func set_master(m: float) -> void:
 	master = clampf(m, 0.0, 1.0)

@@ -1,0 +1,572 @@
+[
+{
+"title": "88 Keys · 钢琴",
+"desc": "暖灯琴房里的三角钢琴与琴键回声；路分 14 段",
+"scene": "res://nw_piano.tscn"
+},
+{
+"title": "Psynesthesia · 联觉幻象",
+"desc": "紫色电子幻境：音序、鼓机与水晶光柱；路分 11 段",
+"scene": "res://nw_psynesthesia.tscn"
+},
+{
+"title": "Anamnesis · 追忆",
+"desc": "月色下断壁残垣与幽灵般的低语；路分 13 段",
+"scene": "res://nw_anamnesis.tscn"
+},
+{
+"title": "Audio Jammer · 干扰器",
+"desc": "屏蔽机房里的噪波、地震与嘶嘶电流；路分 10 段",
+"scene": "res://nw_jammer.tscn"
+},
+{
+"title": "Sound Horizon · 声之视界",
+"desc": "深空里回响的宇宙微波与和弦；路分 11 段",
+"scene": "res://nw_bao.tscn"
+},
+{
+"title": "Marimbas · 马林巴",
+"desc": "金色黄昏下的马林巴琴与摇篮曲；路分 8 段",
+"scene": "res://nw_marimba.tscn"
+},
+{
+"title": "Silver Drift · 银音漂流",
+"desc": "银白雪原上颤音琴的呼吸与夜曲；路分 9 段",
+"scene": "res://nw_vibraphone2.tscn"
+},
+{
+"title": "Binaural Beats · 双耳节拍",
+"desc": "夜色里层层叠加的双耳载波光环；路分 14 段",
+"scene": "res://nw_binaural.tscn"
+},
+{
+"title": "Night Blue · 夜蓝",
+"desc": "深蓝卧房里轻轻摇晃的夜曲；路分 9 段",
+"scene": "res://nw_blue.tscn"
+},
+{
+"title": "Aircraft Cabin · 客舱",
+"desc": "云海之上的客舱：引擎低鸣与广播；路分 18 段",
+"scene": "res://nw_cabin.tscn"
+},
+{
+"title": "Cafe Restaurant · 咖啡馆",
+"desc": "暖光咖啡馆里的杯碟与谈笑；路分 16 段",
+"scene": "res://nw_cafe.tscn"
+},
+{
+"title": "Rain on a Tent · 帐上雨声",
+"desc": "雨点敲打帐篷、篝火将熄的营地；路分 14 段",
+"scene": "res://nw_rain3.tscn"
+},
+{
+"title": "Car Interior · 车内",
+"desc": "雨夜车窗外滑过的街灯与路噪；路分 11 段",
+"scene": "res://nw_carinterior.tscn"
+},
+{
+"title": "Furry Friend · 猫咪呼噜",
+"desc": "壁炉旁蜷成一团的猫与呼噜声；路分 13 段",
+"scene": "res://nw_purr.tscn"
+},
+{
+"title": "Cát Tiên · 越南丛林",
+"desc": "湿热丛林里的溪流、鸟鸣与夜声；路分 11 段",
+"scene": "res://nw_vietnam.tscn"
+},
+{
+"title": "Beatae Memoriae · 教堂追思",
+"desc": "烛光教堂里的钟声、圣咏与告别；路分 14 段",
+"scene": "res://nw_church.tscn"
+},
+{
+"title": "Timemakers · 钟表匠",
+"desc": "老钟表铺里滴答不停的座钟与齿轮；路分 17 段",
+"scene": "res://nw_clock.tscn"
+},
+{
+"title": "Contemplation Cave · 冥想洞穴",
+"desc": "滴水回响的溶洞与漆黑暗调的催眠曲；路分 12 段",
+"scene": "res://nw_tunedcave.tscn"
+},
+{
+"title": "Medieval Library · 中世纪图书馆",
+"desc": "古籍书架、壁炉与翻动纸页的静室；路分 10 段",
+"scene": "res://nw_custom_library.tscn"
+},
+{
+"title": "Rain in the City · 城中雨",
+"desc": "印度街头的雨、湿路与咖啡馆；路分 8 段",
+"scene": "res://nw_custom_cityrain.tscn"
+},
+{
+"title": "Cosy Rain · 窗边雨",
+"desc": "阁楼窗边听雨，壁炉微响；路分 10 段",
+"scene": "res://nw_custom_windowrain.tscn"
+},
+{
+"title": "The Name of the Rose · 玫瑰之名",
+"desc": "修道院教堂、藏书室与晚祷；路分 10 段",
+"scene": "res://nw_custom_nameoftherose.tscn"
+},
+{
+"title": "Data Center · 数据中心",
+"desc": "成排服务器机柜、冷却风扇与指示灯；路分 15 段",
+"scene": "res://nw_datacenter.tscn"
+},
+{
+"title": "Floating · 漂浮",
+"desc": "云海之上轻轻漂浮的灯火与星球；路分 9 段",
+"scene": "res://nw_floating.tscn"
+},
+{
+"title": "Deep Chant · 深沉唱诵",
+"desc": "星空雪山下的深沉咒音与喜马拉雅回声；路分 12 段",
+"scene": "res://nw_deepchant.tscn"
+},
+{
+"title": "Deserted · 荒芜",
+"desc": "灰雾中的废弃村落与怪异低鸣；路分 13 段",
+"scene": "res://nw_deserted.tscn"
+},
+{
+"title": "Dissociative Trance · 解离幻境",
+"desc": "紫雾中的石碑、洞窟与失重长廊；路分 15 段",
+"scene": "res://nw_dissotrance.tscn"
+},
+{
+"title": "Walking Through · 复古漫步",
+"desc": "旧磁带般的暮色街道与漫步回声；路分 11 段",
+"scene": "res://nw_vintagevibe.tscn"
+},
+{
+"title": "Dreaming Nautilus · 鹦鹉螺之梦",
+"desc": "深海里的鹦鹉螺、水母与电钢梦呓；路分 11 段",
+"scene": "res://nw_nautilus.tscn"
+},
+{
+"title": "Duduk Song · 杜杜克笛",
+"desc": "黄昏高加索山谷里的杜杜克笛与低音管；路分 12 段",
+"scene": "res://nw_duduk.tscn"
+},
+{
+"title": "Dust 'n Scratches · 黑胶唱机",
+"desc": "老唱机、78 转唱片与划痕灰尘；路分 17 段",
+"scene": "res://nw_vinyl.tscn"
+},
+{
+"title": "Dark Forest · 幽暗森林",
+"desc": "奇幻夜色中的幽暗森林、蘑菇与嚎叫；路分 13 段",
+"scene": "res://nw_rpgforest.tscn"
+},
+{
+"title": "Examination Time · 考场",
+"desc": "考场里的翻卷声、咳嗽与圆珠笔声；路分 15 段",
+"scene": "res://nw_classroom.tscn"
+},
+{
+"title": "Fan Noise · 风扇",
+"desc": "房间里嗡嗡转动的风扇与空调；路分 10 段",
+"scene": "res://nw_fan.tscn"
+},
+{
+"title": "Underwater · 水下鲸歌",
+"desc": "深蓝海底的长须鲸低鸣与氧气泡；路分 11 段",
+"scene": "res://nw_finwhale.tscn"
+},
+{
+"title": "The Fireplace · 壁炉",
+"desc": "柴火噼啪：炉火、热炭与松木芳香；路分 13 段",
+"scene": "res://nw_fire.tscn"
+},
+{
+"title": "The Gym · 健身房",
+"desc": "健身房里的器械、喘息与节奏；路分 11 段",
+"scene": "res://nw_fitness.tscn"
+},
+{
+"title": "40 Hertz · 40赫兹",
+"desc": "40 赫兹低频重击与伽马波律动；路分 15 段",
+"scene": "res://nw_fortyhz.tscn"
+},
+{
+"title": "Spacetime Ripples · 时空涟漪",
+"desc": "黑洞并合激起的时空涟漪；路分 11 段",
+"scene": "res://nw_lisa.tscn"
+},
+{
+"title": "Gregorian Voices · 格里高利圣咏",
+"desc": "修道院烛光里的格里高利圣咏与回声；路分 12 段",
+"scene": "res://nw_gregorian.tscn"
+},
+{
+"title": "Grey Noise · 灰噪音",
+"desc": "灰色雾境里平滑均匀的灰噪音；路分 5 段",
+"scene": "res://nw_grey.tscn"
+},
+{
+"title": "Shroom With a View · 蘑菇幻境",
+"desc": "迷幻的巨型蘑菇森林与酸性吉他；路分 11 段",
+"scene": "res://nw_hanshroom.tscn"
+},
+{
+"title": "Port Town · 港口小镇",
+"desc": "晴天港口：帆船、灯塔与码头的日常；路分 10 段",
+"scene": "res://nw_harbor.tscn"
+},
+{
+"title": "Healing Water · 治愈之水",
+"desc": "清晨溪流、木桥与添水竹筒的清脆；路分 13 段",
+"scene": "res://nw_sunikwater.tscn"
+},
+{
+"title": "Dry Storm · 干雷阵雨",
+"desc": "雷声滚滚却迟迟不下的干雷阵雨；路分 11 段",
+"scene": "res://nw_france.tscn"
+},
+{
+"title": "In Utero · 子宫",
+"desc": "温暖羊水般的心跳与呼吸包裹；路分 22 段",
+"scene": "res://nw_newborn.tscn"
+},
+{
+"title": "Industrial Revolution · 工业革命",
+"desc": "蒸汽时代：烟囱、机械与滚烫炉火；路分 11 段",
+"scene": "res://nw_factory.tscn"
+},
+{
+"title": "The Architect's Eclipse · 建筑师之蚀",
+"desc": "日蚀般的巨型光环与极简脉冲；路分 13 段",
+"scene": "res://nw_ionstream.tscn"
+},
+{
+"title": "Japanese Garden · 日本庭园",
+"desc": "枯山水、樱树与惊鹿竹筒的日式庭园；路分 12 段",
+"scene": "res://nw_japangarden.tscn"
+},
+{
+"title": "Japanese Heritage · 日本神社",
+"desc": "暮色神社：鸟居、石灯笼与祭鼓；路分 10 段",
+"scene": "res://nw_japanshrine.tscn"
+},
+{
+"title": "Japanese Oase · 日本绿洲",
+"desc": "竹林、寺院与风铃水声交织的绿洲；路分 12 段",
+"scene": "res://nw_japaneseoase.tscn"
+},
+{
+"title": "Laundromat · 自助洗衣店",
+"desc": "深夜自助洗衣店：滚筒旋转与霓虹；路分 11 段",
+"scene": "res://nw_laundromat.tscn"
+},
+{
+"title": "Now Loading... · 加载中",
+"desc": "复古加载界面般的电子节拍与闪光；路分 10 段",
+"scene": "res://nw_torley4.tscn"
+},
+{
+"title": "Meadow Land · 草原",
+"desc": "开阔草甸：溪流、野花、鸟鸣与黑鸟；路分 13 段",
+"scene": "res://nw_meadow.tscn"
+},
+{
+"title": "Sad Minstrel · 忧伤吟游诗人",
+"desc": "黄昏小镇里的诗句、喷泉与破碎的心；路分 10 段",
+"scene": "res://nw_minstrel.tscn"
+},
+{
+"title": "Medieval Village · 中世纪村庄",
+"desc": "水车、集市、铁匠铺与婚礼钟声；路分 12 段",
+"scene": "res://nw_rpgvillage.tscn"
+},
+{
+"title": "Home Again · 归乡",
+"desc": "暮色中还乡：竹笛、森林摇篮曲；路分 12 段",
+"scene": "res://nw_puri.tscn"
+},
+{
+"title": "Mediterranean Garden · 地中海花园",
+"desc": "白墙蓝海、柏树与橄榄树的地中海庭院；路分 13 段",
+"scene": "res://nw_mediterranean.tscn"
+},
+{
+"title": "Solomon's Dream · 所罗门之梦",
+"desc": "星空沙漠里的乌德琴与所罗门之梦；路分 9 段",
+"scene": "res://nw_ouduk.tscn"
+},
+{
+"title": "Tinnitus Neuromodulator · 耳鸣调节",
+"desc": "紫蓝脉冲声场：神经调节与耳鸣缓解；路分 14 段",
+"scene": "res://nw_neuromod.tscn"
+},
+{
+"title": "Aotearoa · 新西兰",
+"desc": "长白云之乡：湖畔雪山、蕨林与鸟鸣；路分 13 段",
+"scene": "res://nw_nz.tscn"
+},
+{
+"title": "Bronze Sanctuary · 青铜圣殿",
+"desc": "青铜大锣、颂钵与海下的鲸歌；路分 11 段",
+"scene": "res://nw_gongbarry.tscn"
+},
+{
+"title": "Woodland Echoes · 林地回声",
+"desc": "雨中森林湖泊、帐篷与鼓声回声；路分 11 段",
+"scene": "res://nw_forest6.tscn"
+},
+{
+"title": "Northern Lights · 北极光",
+"desc": "极光下的雪原：冷夜、磁场与漂浮粒子；路分 11 段",
+"scene": "res://nw_northern.tscn"
+},
+{
+"title": "Brownish White · 褐白噪音",
+"desc": "褐色的星际噪声：太阳风与太空舱；路分 19 段",
+"scene": "res://nw_notwhite.tscn"
+},
+{
+"title": "Oblivion · 遗忘之境",
+"desc": "星辰熄灭的虚空：遗忘、失忆与次声；路分 13 段",
+"scene": "res://nw_oblivion.tscn"
+},
+{
+"title": "Icelandic Shores · 冰岛海岸",
+"desc": "黑沙滩、玄武岩崖与钻石冰沙；路分 12 段",
+"scene": "res://nw_icelandicshore.tscn"
+},
+{
+"title": "Tape Memories · 磁带回忆",
+"desc": "空白磁带、旧卷盘与尘埃里的回忆；路分 10 段",
+"scene": "res://nw_tape.tscn"
+},
+{
+"title": "Calm Office · 安静办公室",
+"desc": "深夜办公室：空调、机箱与键盘声；路分 11 段",
+"scene": "res://nw_office.tscn"
+},
+{
+"title": "Orchestron · 管弦幻音",
+"desc": "弦乐、铜管与悬疑气氛的管弦幻音；路分 10 段",
+"scene": "res://nw_orchestron.tscn"
+},
+{
+"title": "Organic White · 有机白噪音",
+"desc": "风与雨穿过草木的有机白噪音；路分 7 段",
+"scene": "res://nw_whiteorganic.tscn"
+},
+{
+"title": "Osmosis · 渗透",
+"desc": "粉蓝交融的漂浮感：哼唱与水晶般透明；路分 13 段",
+"scene": "res://nw_osmosis.tscn"
+},
+{
+"title": "Take It Easy · 放松一下",
+"desc": "落日海滩与棕榈：轻快放松的迷幻律动；路分 12 段",
+"scene": "res://nw_nagle.tscn"
+},
+{
+"title": "Poltergeist · 吵闹鬼",
+"desc": "阴森老宅：低鸣、撞击与偏执幻听；路分 11 段",
+"scene": "res://nw_poltergeist.tscn"
+},
+{
+"title": "Polyrhythms · 复节奏",
+"desc": "篝火旁的部落鼓阵：3对2、8对6的复节奏；路分 19 段",
+"scene": "res://nw_polyrhythm.tscn"
+},
+{
+"title": "Primeval Forest · 原始森林",
+"desc": "原始森林：唱歌的树、溪流与冰雹；路分 13 段",
+"scene": "res://nw_forest.tscn"
+},
+{
+"title": "Binaural Harmonics · 双耳谐波",
+"desc": "纯粹的双耳谐波：奇次、偶次与全谐波；路分 14 段",
+"scene": "res://nw_binauralpure.tscn"
+},
+{
+"title": "Railroads · 铁路",
+"desc": "铁轨、枕木、货运车厢与夜班列车；路分 15 段",
+"scene": "res://nw_railroad.tscn"
+},
+{
+"title": "Rain Noise · 雨声",
+"desc": "门廊、叶片与丛林小屋外的各种雨；路分 14 段",
+"scene": "res://nw_rain.tscn"
+},
+{
+"title": "From India · 来自印度",
+"desc": "恒河边的巴赞、坦布拉与街头乐手；路分 12 段",
+"scene": "res://nw_ramasundar.tscn"
+},
+{
+"title": "Silk and Hopes · 丝绸之路",
+"desc": "丝路驼铃、毡房与远方的修道院；路分 13 段",
+"scene": "res://nw_decock2.tscn"
+},
+{
+"title": "Mr. Rhodes · 罗兹电钢琴",
+"desc": "夜色里的罗兹电钢琴：清脆音头与回声；路分 13 段",
+"scene": "res://nw_rhodes.tscn"
+},
+{
+"title": "Oak Song · 橡树之歌",
+"desc": "一棵大橡树的根、干、叶与春天；路分 12 段",
+"scene": "res://nw_riikka.tscn"
+},
+{
+"title": "Pigeons of NYC · 纽约鸽群",
+"desc": "纽约街头的鸽群、车流与城市夜曲；路分 12 段",
+"scene": "res://nw_nyp.tscn"
+},
+{
+"title": "Senegal Town · 塞内加尔小镇",
+"desc": "大西洋岸边的小镇：集市、学校与夜晚；路分 12 段",
+"scene": "res://nw_senegal.tscn"
+},
+{
+"title": "Sherbrooke Str · 舍布鲁克街",
+"desc": "街角红灯、车流与麻雀的清晨；路分 9 段",
+"scene": "res://nw_sherbrooke.tscn"
+},
+{
+"title": "Shruti Box · 手风琴箱",
+"desc": "印度手风琴箱持续的和声与音阶；路分 16 段",
+"scene": "res://nw_shruti.tscn"
+},
+{
+"title": "Singing Bowls · 颂钵",
+"desc": "喜马拉雅的颂钵、碰铃与歌唱玻璃；路分 15 段",
+"scene": "res://nw_bowls.tscn"
+},
+{
+"title": "Sleeping Dragon · 沉睡的龙",
+"desc": "月光下盘踞沉睡的巨龙与阴阳低吟；路分 11 段",
+"scene": "res://nw_sleepingdragon.tscn"
+},
+{
+"title": "Solfeggio Tones · 频率音阶",
+"desc": "索尔费吉奥神圣音阶与意识扩展；路分 15 段",
+"scene": "res://nw_solfeggio.tscn"
+},
+{
+"title": "White Shimmer · 白色微光",
+"desc": "雪白微光里的闪烁噪声与耳朵重置；路分 6 段",
+"scene": "res://nw_spacewhite.tscn"
+},
+{
+"title": "Warp Speed · 曲速航行",
+"desc": "曲速航行：舰桥、引擎室与星轨飞逝；路分 12 段",
+"scene": "res://nw_spaceship.tscn"
+},
+{
+"title": "Spring Walk · 春日漫步",
+"desc": "从清晨到黄昏的春日漫步：花、河与小径；路分 15 段",
+"scene": "res://nw_springwalk.tscn"
+},
+{
+"title": "Anchored · 抛锚",
+"desc": "停泊的帆船：海面轻晃、吱呀声与雷暴；路分 13 段",
+"scene": "res://nw_sailboat.tscn"
+},
+{
+"title": "Cave Chime · 洞穴钟声",
+"desc": "钟乳石洞里的钟声、钟琴与洞穴大锣；路分 13 段",
+"scene": "res://nw_stalactites.tscn"
+},
+{
+"title": "Steel Mill · 钢厂",
+"desc": "钢厂车间：热轧、冷轧与飞溅钢花；路分 13 段",
+"scene": "res://nw_steelmill.tscn"
+},
+{
+"title": "Stormy Weather · 暴风雨",
+"desc": "门廊前的暴风雨：狂风、雷声与骤雨；路分 10 段",
+"scene": "res://nw_storm.tscn"
+},
+{
+"title": "Tanpura · 坦布拉琴",
+"desc": "恒河晨祭的坦布拉持续低鸣；路分 13 段",
+"scene": "res://nw_tanpura.tscn"
+},
+{
+"title": "Tibetan Choir · 西藏唱诵",
+"desc": "雪山寺院里的泛音唱诵与法号；路分 12 段",
+"scene": "res://nw_throat.tscn"
+},
+{
+"title": "Tibetan Spirit · 藏地之灵",
+"desc": "金色雪域：祈福、风铃与缓慢鼓点；路分 13 段",
+"scene": "res://nw_tibet.tscn"
+},
+{
+"title": "Tin Roof Rain · 铁皮屋顶雨",
+"desc": "雨打铁皮屋顶：清脆、绵长与低闷；路分 12 段",
+"scene": "res://nw_rain4.tscn"
+},
+{
+"title": "The Pilgrim · 朝圣者",
+"desc": "朝圣之路上的卡农、风琴与行人；路分 12 段",
+"scene": "res://nw_ravvast.tscn"
+},
+{
+"title": "Summer Night · 夏夜",
+"desc": "夏夜星空、蝙蝠超声与安静村庄；路分 9 段",
+"scene": "res://nw_ultrasonic.tscn"
+},
+{
+"title": "Wet Asphalt · 湿沥青",
+"desc": "雨后湿亮的城市街道与车灯反光；路分 12 段",
+"scene": "res://nw_wet.tscn"
+},
+{
+"title": "Vintage Office · 复古办公室",
+"desc": "老式办公室：打字机、纸张与同事闲聊；路分 9 段",
+"scene": "res://nw_office2.tscn"
+},
+{
+"title": "Forest Voice · 森林之声",
+"desc": "林间溪水、仙女低语与春日小径；路分 11 段",
+"scene": "res://nw_corinne.tscn"
+},
+{
+"title": "The Falls · 瀑布",
+"desc": "奔腾而下的瀑布：远近、水雾与虹光；路分 13 段",
+"scene": "res://nw_waterfall2.tscn"
+},
+{
+"title": "White Noise & Co · 白噪音",
+"desc": "纯净白噪音与粉、褐、归零的基础色调；路分 6 段",
+"scene": "res://nw_white.tscn"
+},
+{
+"title": "White Rain · 白雨",
+"desc": "温柔细雨落在草叶与屋檐上；路分 6 段",
+"scene": "res://nw_rain2.tscn"
+},
+{
+"title": "Irish Coast · 爱尔兰海岸",
+"desc": "翠绿悬崖、海浪、咸风与爱尔兰夏雨；路分 13 段",
+"scene": "res://nw_irishcoast.tscn"
+},
+{
+"title": "Temple Bells · 庙宇风铃",
+"desc": "巴厘与藏地庙宇的风铃、铜锣和钟琴；路分 13 段",
+"scene": "res://nw_windchimes.tscn"
+},
+{
+"title": "Winter Walk · 冬日漫步",
+"desc": "雪林、乌鸦、解冻溪流与冬日寒风；路分 14 段",
+"scene": "res://nw_winter.tscn"
+},
+{
+"title": "World Beyond · 世界之外",
+"desc": "篝火、远山、萨满鼓与迷雾之外的洪荒；路分 11 段",
+"scene": "res://nw_cinematic2.tscn"
+},
+{
+"title": "Xenobiota · 异星生物",
+"desc": "异星生态：奇异菌林、发光晶体与夜之合唱；路分 10 段",
+"scene": "res://nw_xenobiota.tscn"
+}
+]

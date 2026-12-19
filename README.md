@@ -1,4 +1,6 @@
-# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒 / Dark Seas 暗夜之海
+# 白噪音 小游戏 ｜ 11 个手工世界 + 114 个通用世界（共 125 个场景）
+
+前 11 个是逐个手工做的：雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒 / Dark Seas 暗夜之海 / Cinematic East 东方电影；其余 114 个 myNoise 生成器用同一套通用引擎按「方案 B」批量生成，全部在同一个开始菜单里。
 
 Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即可，先进入**开始菜单**。
 
@@ -6,9 +8,9 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 
 ## 开始菜单（menu.tscn，工程主场景）
 
-- 黑底纯文字列表，十个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）、`Dark Seas · 暗夜之海`（`res://darkseas.tscn`）。
+- 列表共 **125 项**：1~11 是上面 11 个手工世界（写在 `scripts/menu.gd` 的 `ITEMS` 里），12~125 启动时从 `res://data/nw_index.json` 动态追加（114 个通用世界，见下文「通用世界」一节）。`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）、`Dark Seas · 暗夜之海`（`res://darkseas.tscn`）、`Cinematic East · 东方电影`（`res://cinematic.tscn`）。
 - **双击进入**：鼠标双击（或触屏连续轻点两下同一项，0.5 秒内）进入该世界；键盘 `↑ ↓` / `W S` 选择，`Enter` / `空格` 进入，`Esc` 退出。
-- **单击拖动滑动列表**：按住（鼠标左键或单指）上下拖动即可滚动列表，松手有惯性；滚轮也行。10 项超出可视区（列表区 y 228~628），右侧有滚动条和 ▲▼ 提示。轻点一下只选中不进入。列表绘制在带 `clip_contents` 的子 Control（`scripts/menu_list.gd`）里，只画可视部分。
+- **单击拖动滑动列表**：按住（鼠标左键或单指）上下拖动即可滚动列表，松手有惯性；滚轮也行。125 项超出可视区（列表区 y 228~628），右侧有滚动条和 ▲▼ 提示。轻点一下只选中不进入。列表绘制在带 `clip_contents` 的子 Control（`scripts/menu_list.gd`）里，只画可视部分。
 - 触摸屏坑：华为手机上系统模拟的鼠标事件（`device=-1`）**比触摸事件先到**，所以菜单在触摸屏设备上（`DisplayServer.is_touchscreen_available()`）整体忽略鼠标事件、只处理 `ScreenTouch / ScreenDrag`，桌面才走鼠标分支；否则一次轻点会被先处理成鼠标按下、触摸抬起又对不上号，导致拖动失效。
 - 游戏里按 `Esc` 都回到菜单。
 
@@ -36,8 +38,18 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 - **手电：开/关**：等同于按 F。
 - **定时退出**：点一次换一档，循环 关 → 5 → 15 → 30 → 60 分钟 → 关；开了以后按钮显示剩余时间（如「定时退出 04:57」），倒计时到 0 自动退出。
 - **自动走路**：走到路的尽头掉头走回另一头，来回循环；再点一下停止；中途按方向键也会自动停止自动走路。
+- **调音：开/关**：收起/展开右上角的公共调音面板（见下文「公共调音面板」一节），默认展开。
 
 按钮只响应鼠标点击，不抢键盘焦点（空格暂停、方向键走路照旧）。
+
+## 公共调音面板（audio_panel.gd，全部 125 个场景共用）
+
+- **外观**：右上角（右边距 20、上边距 20）的半透明圆角深色面板（不透明度约 58%，不挡主角和手电），标题「调音面板」，10 行滑块从上到下固定叫 **音频一 ~ 音频十**（对应 myNoise 的 10 个图层），每行右边显示 0–100 的数值。
+- **开关**：默认展开；底部按钮条末尾的「调音：开/关」按钮可收起/再展开（收起时按钮变灰「调音：关」）。触摸摇杆会让出面板区域，拖滑块不会带着人物走。
+- **拖动滑块**：调用 `noise.set_user_level(i, v/100)` 手动覆盖该层音量（`levels[i]` 立即生效，引擎 `set_levels()` 每帧/切段写入时会跳过被覆盖的层，所以不会被下一帧冲掉）。
+- **切段/换状态以新预设为准**：面板监听场景根节点的 `seg`（各叙事场景）或 `state_name`（Distant Thunder 天气状态、Black Hole 深度档位），一旦变化就调用 `noise.clear_overrides()` 清空手动覆盖，滑块自动回到新预设的值；平时每帧从 `noise.levels` 回读，所以天气/深度插值和预设切换都会实时反映到滑块上。
+- **接入方式**：不用改任何场景脚本——`control_bar.gd` 的 `_ready()` 自动挂载 `scripts/audio_panel.gd`，通过 `get_tree().current_scene.get("noise")` 拿到当前场景的音频引擎（12 个主脚本都有 `var noise: Node`）。
+- **调试**：`--tune:0` 隐藏面板（截图用）；`--tune:set:<层号0~9>:<0~100>` 模拟拖动某条滑块，可配 `--tune:at:<秒>` 延迟（例如 `--shot:400 --tune:set:3:60 --tune:at:1.4` 验证手动覆盖不被预设冲掉；`--shot:2200 --tune:set:3:60` 验证走段后被新预设清掉）。
 
 ## Isochronic Tones · 星空（isochronic.tscn）
 
@@ -125,6 +137,29 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 - 世界 x：`START_X=120`、每段 560，共 9 段到 5160；**走进哪一段，声音就切到那一段的预设**（10 层：The Pilgrim 0 / Poltergeist 2 / Anchored 0 / Underwater 3 / Open Sea 0 / Irish Coast 1 / Anchored 2 / Anchored 5 / Open Sea 5 / The Pilgrim 9，多层复用同一批 ogg）。注：Meditation Room（第 1 段）和 Zeroed（第 9 段）原站预设值全为 0，是静音；静音段 `calm=1`，浪、云、雨全部停住。
 - 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
 - 声音：`data/darkseas.json`（从 `cfg/customDarkWaters.js` 转出，9 预设）+ `audio/DARKSEAS/` 的 12 个 ogg（约 5.1 MB，CUSTOM_DARKWATERS 原样拷入）。
+
+## Cinematic East · 东方电影（cinematic.tscn）
+
+- 画面：一条贯穿东方的长路（全部代码绘制）——人物提着的手电照出别人的留言；共有 14 段，一段一景一声音（方案 B：按叙事重排 preset）。
+- **14 段路 = 14 个 myNoise 预设**（`cfg/cinematicEasternSoundscapeGenerator.js`，10 层：Low Drums / Taiko Drums / Claps / Bass Tube / Shaku Drone / Shaku Drone / Shakuhachi / Shakuhachi / Shakuhachi / Guqin）：
+  1 寂夜山门 Meditation Room（全零静音，`calm=1` 定格：暗夜牌坊、石阶、两盏暗红灯笼、淡月）
+  2 雪原破晓 White（冷蓝天、雪地、雪亭与雪松、雪花）
+  3 桃霞春晓 Pink（粉紫晚霞、四株桃树、飘落花瓣）
+  4 黄土古道 Brown（黄褐天、土坡窑洞、土坯房、驿站旗、枯树、浮尘）
+  5 雾锁长亭 Zeroed（全零静音，`calm=1`：浓雾长亭、石碑）
+  6 战鼓城关 War Drums（暗红天、城墙垛口城门、两层城楼、两面战旗、大鼓震动光环、火盆余烬、画面震动）
+  7 东瀛回响 Echoes of Japan（夜蓝、明月、富士山雪顶、三座鸟居与注连绳、石灯笼、樱树）
+  8 神州灯火 Made in China（夜宫墙、红墙重檐大殿、成串红灯笼、高杆灯笼、暖色萤火）
+  9 幻舞 Trancer（紫蓝夜、湖面、旋转法阵双环与环绕光球、光柱、浮空灯球、上升火花）
+  10 余烬消逝 Evanescence（冷灰蓝、倾斜残塔、断柱碎石、残灯、淡蓝余烬）
+  11 呼吸之灵 Breathing Spirit（青绿雾山、巨大坐佛剪影随呼吸起伏、背光脉动、供案香烟、萤火）
+  12 双生文化 Dual Culture（中线光带；左富士、鸟居、石灯与樱，右红墙、宝塔与灯笼）
+  13 东方帝国 Eastern Empire（巨型金日、四层主殿与两座侧阙楼、红墙、华表、六面龙旗、四座火盆、画面微震）
+  14 灯火归夜 Lāfěiěr（星夜、远岸剪影与远塔、岸灯倒影、天灯缓缓升起）
+- 世界 x：`START_X=120`、每段 560，共 14 段到 7960；**走进哪一段，声音就切到那一段的预设**（`audio_engine.gd` 按叙事顺序 `ORDER_EN` 取预设）。注：Meditation Room（第 1 段）和 Zeroed（第 5 段）原站预设值全为 0，是静音；静音段 `calm=1`，粒子、波纹全部停住。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
+- 声音：`data/cinematic.json`（从 `cfg/cinematicEasternSoundscapeGenerator.js` 转出，14 预设）+ `audio/CINEMATIC/` 的 20 个 ogg（约 14.1 MB）。
+
 ## Dark Dungeon · 蓝鲸（dungeon.tscn）
 
 - 画面：幽暗的地牢——洞顶石钟乳剪影、远壁、石板地面、飘着的尘埃微光；**上空有一只半透明的蓝色鲸鱼在游荡**：跟着相机左右缓慢巡游（约 40 秒一个来回）、上下轻微起伏、随游动方向轻微倾斜并翻转朝向、胸鳍缓慢扇动；**每隔 5~10 秒张开一次嘴**（下颚绕铰点转开约 26°，露出暗色口腔和舌头），张嘴时嘴边冒泡泡、头顶喷水孔喷一小股水汽，合上后过一会儿再张。
@@ -244,6 +279,7 @@ game2d/
 ├─ autumn.tscn         Autumn Walk 秋日漫步
 ├─ flying.tscn         Flying Fortress 飞行堡垒
 ├─ darkseas.tscn       Dark Seas 暗夜之海
+├─ cinematic.tscn      Cinematic East 东方电影
 ├─ user_text.json      留言数据（只读）
 ├─ data/thunder.json   从 cfg/thunderNoiseGenerator.js 转出来的配置（图层标签、预设、20 条音频路径）
 ├─ data/blackhole.json 从 cfg/intergalacticSoundscapeGenerator.js 转出来的配置
@@ -257,6 +293,8 @@ game2d/
 ├─ data/flying.json    从 cfg/propellerNoiseGenerator.js 转出来的配置（14 预设）
 ├─ data/darkseas.json  从 cfg/customDarkWaters.js 转出来的配置（9 预设）
 ├─ audio/DARKSEAS/     12 个 ogg，约 5.1 MB（CUSTOM_DARKWATERS 原样拷入）
+├─ data/cinematic.json 从 cfg/cinematicEasternSoundscapeGenerator.js 转出来的配置（14 预设）
+├─ audio/CINEMATIC/    20 个 ogg，约 14.1 MB（CINEMATIC 原样拷入）
 ├─ audio/FORTRESS/     20 个 ogg，约 4.8 MB（PROPELLER 原样拷入）
 ├─ audio/AUTUMN/       20 个 ogg，约 16.7 MB（AUTUMNWALK 原样拷入）
 ├─ audio/BERBER/       20 个 ogg
@@ -269,7 +307,8 @@ game2d/
    ├─ menu.gd          开始菜单（双击进入、单击拖动滑动、滚轮、键盘；调试 --sel / --scroll）
    ├─ menu_list.gd     菜单列表区（clip_contents 裁剪绘制，只画可视项）
    ├─ touch_pad.gd     手机端虚拟摇杆（屏幕任意位置按下即出摇杆、左右拖动控制走路，底部按钮条区域除外；支持多指，PC 鼠标拖动也行），由 control_bar 自动挂载
-   ├─ control_bar.gd   底部功能按钮条（返回开始/手电/定时退出/自动走路）
+   ├─ control_bar.gd   底部功能按钮条（返回开始/手电/定时退出/自动走路/调音）+ 自动挂载调音面板
+   ├─ audio_panel.gd   公共半透明调音面板（音频一 ~ 音频十 10 条滑块，默认展开可收起，走段/换状态清空手动覆盖）
    ├─ main.gd          天气状态、预设插值、闪电、相机、手电筒开关、读 user_text.json、光照判定
    ├─ bh_main.gd       Black Hole：深度、相机、手电筒、留言照明、深度→档位插值
    ├─ bh_world.gd      Black Hole 画面：夜空/星星/远山/公路/树/电线杆/巨眼
@@ -298,6 +337,17 @@ game2d/
    ├─ ds_main.gd       Dark Seas：段落判定、按叙事顺序取 9 个预设、相机/晃动/手电/留言
    ├─ ds_world.gd      夜海世界：9 段环境参数（月/星/云/四层浪/月光倒影/雨/雾/闪电/静止）+ 帆船/幽灵船/风暴船 + 岸滩礁石，全代码绘制
    ├─ ds_hud.gd        夜海版 HUD（段落 N/9、段落名、预设名、手电状态）
+   ├─ ce_main.gd       Cinematic East：段落判定、按叙事顺序取 14 个预设、相机/震动/手电/留言
+   ├─ ce_world.gd      东方电影世界：14 段环境参数 + 场景（牌坊/雪亭/桃林/窑洞/长亭/城关/富士鸟居/宫殿/法阵/残塔/巨佛/双生/帝国/天灯），全代码绘制
+   ├─ ce_hud.gd        东方电影版 HUD（段落 N/14、段落名、预设名、手电状态）
+   ├─ nw_main.gd       通用世界主控（114 个 nw_* 共用）：读 metadata/cfg → 按段取预设、相机、手电、留言、HUD、按钮条、摇杆
+   ├─ nw_world.gd      通用世界画面：约 26 种天色/室内底表 + 按预设修饰 + 约 75 种代码绘制道具 + 天气粒子/雾/极光/水面，约半脚本全在 _draw() 里
+   ├─ nw_hud.gd        通用世界 HUD（标题、段落 N/M、段落中文名、预设名、手电状态；主题色取 world.accent）
+   ├─ nw_*.tscn（114 个）通用世界场景，根节点只有 meta 里的 cfg 指向 data/nw_*.json
+   ├─ data/nw_index.json 114 个通用世界的菜单索引（title/desc/scene）
+   ├─ data/nw_*.json（114 个）每个通用世界的段落、中文名、主题参数（sky/ground/props/ambient/water/accent/…）、音频映射
+   ├─ tools/build_nw_scenes.py 一次性生成器：解析 cfg/*.js → 写 data/nw_*.json、nw_*.tscn、nw_index.json，拷贝 audio/<DIR>/（已存在则跳过）
+   ├─ audio/<114 个新目录>/ myNoise 音频原样拷入（每个 20 个左右 ogg，已 .import 齐全）
    ├─ text_store.gd    读 user_text.json（两个游戏共用）
    ├─ audio_engine.gd  myNoise 播放逻辑（A/B 交叉、v³ 音量、预设）
    ├─ scenery.gd       天空/云/远山/地面/水洼/树/草/岩檐
@@ -307,6 +357,18 @@ game2d/
    ├─ texts.gd         只画被照亮的留言
    └─ hud.gd           左上天气状态/手电筒状态 + 底部操作提示（右上音量面板已删）
 ```
+
+## 通用世界（114 个，nw_*.tscn，方案 B）
+
+除上面 11 个手工世界外，myNoise 剩下的 114 个生成器全部用同一套通用引擎做成场景，规则统一：
+
+- **方案 B**：预设顺序就是路段顺序。第 N 段（每段 560 px，起点 x = 120 + 560·(N−1)，段中心 = 400 + 560·(N−1)）播放 `data/nw_<id>.json` 里第 N 个预设（从 cfg 的 `presets` 原样取），走到下一段就切过去；段数等于该生成器原站预设数（最少 5 段，最多 22 段，如 `NEWBORN` 22 段、`NOTWHITE` 19 段、`POLYRHYTHM` 19 段）。
+- **画面**：每段一套环境（`sky` 天色或室内配色、`ground` 地面/地板材质、`props` 每段轮换的主景和次级小景约 75 种、`ambient` 雨/雪/花瓣/落叶/尘/火星/萤火/气泡/雾/沙/星空流线/蝙蝠等、可选 `water` 水面、`aurora` 极光、`lightning` 闪电、`win_rain` 窗上雨痕、`shake` 抖动）。`Meditation Room / Zeroed / White / Pink / Brown` 这类“校准”预设会自动套修饰（去饱和压暗起雾 / 提亮 / 粉调 / 棕褐调），具名预设按段号做明度微调。
+- **交互与 11 个手工世界完全一致**：手电筒（F / 按钮）、`user_text.json` 留言照字、底部按钮条（返回开始 / 手电 / 定时退出 / 自动走路）、虚拟摇杆、空格暂停、Esc 返回开始菜单。
+- **音频**：`audio_engine.gd` 新增 `load_cfg(parsed)`，直接吃 `nw_main.gd` 从 JSON 读出的配置；音频来自 `audio/<原目录>/`，全部是已下载的 myNoise 原文件。
+- **重新生成**：`python tools/build_nw_scenes.py`（改 `tools/build_nw_scenes.py` 里的 `T` 主题表后重跑即可；会重写 `data/nw_*.json`、`nw_*.tscn`、`data/nw_index.json`，已存在的音频目录不会重拷）。新场景记得 `--headless --import` 一次，否则资源没导入。
+- **调试**：`nw_*.tscn` 支持 `--shot:<px>`（默认 400 + 560·段号）、`--wait:X`、`--save:名字.png`，和 Cinematic East 一样。
+- 全量验证：114 个场景 headless 与窗口模式各扫一遍 0 报错；检查过钢琴房（暖灯室内）、咖啡馆、帐上雨声、港口、杜杜克、新西兰、铁路、鹦鹉螺、吵闹鬼、曲速航行、藏地、草原、复节奏、北极光、日本庭园、丝绸之路、数据中心、瀑布等 18 个场景的截图。
 
 ## 调试参数
 
@@ -327,13 +389,14 @@ Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d --
 Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d res://blackhole.tscn -- --shot:2600 --face:1 --save:bh.png
 # 菜单截图：-- --save:menu.png（--sel:1 选中第二项并自动滚到可见；--scroll:40 直接定滚动位置）
 # Dark Seas 截图：res://darkseas.tscn -- --shot:4320 --wait:3.2 --save:ds.png（--wait 可等闪电）
+# 通用世界截图：res://nw_northern.tscn -- --shot:1800 --wait:1.4 --save:nw.png（段中心 = 400 + 560·(N-1)）
 ```
 
 ## 注意
 
 - 素材版权属 myNoise.net（Stéphane Pigeon），仅供本人离线自用，**不要分发这个工程或导出的包**。
 - **手机端操作**：虚拟摇杆（`scripts/touch_pad.gd`，挂在底部按钮条里，7 个游戏自动生效）——屏幕任意位置（底部按钮条以上）按下就出现摇杆，左右拖动控制角色行走、松手即停；没按时摇杆停在左下角做提示；底部四个功能按钮和开始菜单都能直接用手指点；`project.godot` 已设横屏 `window/handheld/orientation=0`。调试：`-- --touch:L` / `-- --touch:R` 自动按住 1.2 秒并打印角色位移。
-- 已接入 Distant Thunder、Black Hole、Isochronic Tones、Buddhist Ceremony、Fireworks、Dark Dungeon、Berber Tent 七款；想加别的生成器，把对应 `audio/<目录>/` 复制进来，再照 `data/thunder.json` 生成一份配置即可，`audio_engine.gd` 不用改。
+- 已接入 Distant Thunder、Black Hole、Isochronic Tones、Buddhist Ceremony、Fireworks、Dark Dungeon、Berber Tent、Autumn Walk、Flying Fortress、Dark Seas、Cinematic East 十一款；想加别的生成器，把对应 `audio/<目录>/` 复制进来，再照 `data/thunder.json` 生成一份配置即可，`audio_engine.gd` 不用改。
 - 新拷进来的 ogg 需要先让 Godot 导入一次（命令行：`Godot_..._console.exe --headless --path <工程> --import`），否则会报 `No loader found for resource`。
 ## 导出 Android APK
 
