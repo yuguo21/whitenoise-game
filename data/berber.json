@@ -1,0 +1,234 @@
+{
+  "name": "Berber Tent",
+  "dir": "BERBER",
+  "labels": [
+    "Wind Gusts",
+    "Flapping",
+    "Sleepy Wind",
+    "Howling Wind",
+    "Snoring",
+    "Sleeping",
+    "Gas Stove",
+    "Boiling",
+    "Berber Kitchen",
+    "Cooking"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Nap Time",
+      "v": [
+        0.0,
+        0.0,
+        0.4,
+        0.0,
+        0.25,
+        0.25,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Wind on a Tent",
+      "v": [
+        0.4,
+        0.4,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Desert Wind",
+      "v": [
+        0.45,
+        0.2,
+        0.0,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Deep Sleep",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.3,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Tea Time",
+      "v": [
+        0.15,
+        0.15,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.3,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Berber Kitchen",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.25,
+        0.3,
+        0.45,
+        0.0
+      ]
+    },
+    {
+      "n": "Slow Food",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.1,
+        0.3,
+        0.2,
+        0.45
+      ]
+    }
+  ],
+  "default": [
+    0.36,
+    0.33,
+    0.31,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.31,
+    0.33,
+    0.36
+  ],
+  "a": [
+    "res://audio/BERBER/0b.ogg",
+    "res://audio/BERBER/1a.ogg",
+    "res://audio/BERBER/2b.ogg",
+    "res://audio/BERBER/3b.ogg",
+    "res://audio/BERBER/4a.ogg",
+    "res://audio/BERBER/5b.ogg",
+    "res://audio/BERBER/6a.ogg",
+    "res://audio/BERBER/7b.ogg",
+    "res://audio/BERBER/8a.ogg",
+    "res://audio/BERBER/9b.ogg"
+  ],
+  "b": [
+    "res://audio/BERBER/0a.ogg",
+    "res://audio/BERBER/1b.ogg",
+    "res://audio/BERBER/2a.ogg",
+    "res://audio/BERBER/3a.ogg",
+    "res://audio/BERBER/4b.ogg",
+    "res://audio/BERBER/5a.ogg",
+    "res://audio/BERBER/6b.ogg",
+    "res://audio/BERBER/7a.ogg",
+    "res://audio/BERBER/8b.ogg",
+    "res://audio/BERBER/9a.ogg"
+  ]
+}

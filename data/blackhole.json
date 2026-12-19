@@ -1,0 +1,234 @@
+{
+  "name": "Black Hole",
+  "dir": "INTERGALACTIC",
+  "labels": [
+    "Engine Rumble",
+    "Distant Explosions",
+    "Low Voice",
+    "Vocal Pad",
+    "Pad",
+    "Hum",
+    "Limbus",
+    "Interferences",
+    "Haunting",
+    "Shimmer"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Engine Idle",
+      "v": [
+        0.7,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Cosmic Work In Progress",
+      "v": [
+        0.4,
+        0.8,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.3,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Inner Voices",
+      "v": [
+        0.0,
+        0.0,
+        0.4,
+        0.3,
+        0.0,
+        0.3,
+        0.3,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Serenity",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.35,
+        0.45,
+        0.0,
+        0.0,
+        0.35,
+        0.0
+      ]
+    },
+    {
+      "n": "Inside the Spacecraft",
+      "v": [
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Floating",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.35,
+        0.45
+      ]
+    },
+    {
+      "n": "Timeless",
+      "v": [
+        0.7,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "default": [
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35,
+    0.35
+  ],
+  "a": [
+    "res://audio/INTERGALACTIC/0a.ogg",
+    "res://audio/INTERGALACTIC/1a.ogg",
+    "res://audio/INTERGALACTIC/2a.ogg",
+    "res://audio/INTERGALACTIC/3a.ogg",
+    "res://audio/INTERGALACTIC/4a.ogg",
+    "res://audio/INTERGALACTIC/5b.ogg",
+    "res://audio/INTERGALACTIC/6b.ogg",
+    "res://audio/INTERGALACTIC/7a.ogg",
+    "res://audio/INTERGALACTIC/8a.ogg",
+    "res://audio/INTERGALACTIC/9a.ogg"
+  ],
+  "b": [
+    "res://audio/INTERGALACTIC/0b.ogg",
+    "res://audio/INTERGALACTIC/1b.ogg",
+    "res://audio/INTERGALACTIC/2b.ogg",
+    "res://audio/INTERGALACTIC/3b.ogg",
+    "res://audio/INTERGALACTIC/4b.ogg",
+    "res://audio/INTERGALACTIC/5a.ogg",
+    "res://audio/INTERGALACTIC/6a.ogg",
+    "res://audio/INTERGALACTIC/7b.ogg",
+    "res://audio/INTERGALACTIC/8b.ogg",
+    "res://audio/INTERGALACTIC/9b.ogg"
+  ]
+}

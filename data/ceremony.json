@@ -1,0 +1,234 @@
+{
+  "name": "Buddhist Ceremony",
+  "dir": "BUDDHIST",
+  "labels": [
+    "Low Drum",
+    "High Drum",
+    "Drumming Monk",
+    "Drumming Monk",
+    "Drumming Monk",
+    "Group",
+    "Solo Prayer",
+    "Solo Prayer",
+    "Shout and Noises",
+    "Bells"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Morning Fire Ceremony",
+      "v": [
+        0.2,
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.3
+      ]
+    },
+    {
+      "n": "Trancer",
+      "v": [
+        0.0,
+        0.0,
+        0.4,
+        0.4,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Ritual Drumming",
+      "v": [
+        0.5,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.4
+      ]
+    },
+    {
+      "n": "Grand Master",
+      "v": [
+        0.0,
+        0.0,
+        0.25,
+        0.25,
+        0.25,
+        0.0,
+        0.45,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Singing Duet",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2,
+        0.45,
+        0.45,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Pilgrims",
+      "v": [
+        0.25,
+        0.25,
+        0.0,
+        0.0,
+        0.0,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.35
+      ]
+    },
+    {
+      "n": "Pray and Shout",
+      "v": [
+        0.24,
+        0.24,
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.4,
+        0.0,
+        0.55,
+        0.35
+      ]
+    }
+  ],
+  "default": [
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.35
+  ],
+  "a": [
+    "res://audio/BUDDHIST/0b.ogg",
+    "res://audio/BUDDHIST/1b.ogg",
+    "res://audio/BUDDHIST/2a.ogg",
+    "res://audio/BUDDHIST/3b.ogg",
+    "res://audio/BUDDHIST/4a.ogg",
+    "res://audio/BUDDHIST/5b.ogg",
+    "res://audio/BUDDHIST/6b.ogg",
+    "res://audio/BUDDHIST/7a.ogg",
+    "res://audio/BUDDHIST/8a.ogg",
+    "res://audio/BUDDHIST/9a.ogg"
+  ],
+  "b": [
+    "res://audio/BUDDHIST/0a.ogg",
+    "res://audio/BUDDHIST/1a.ogg",
+    "res://audio/BUDDHIST/2b.ogg",
+    "res://audio/BUDDHIST/3a.ogg",
+    "res://audio/BUDDHIST/4b.ogg",
+    "res://audio/BUDDHIST/5a.ogg",
+    "res://audio/BUDDHIST/6a.ogg",
+    "res://audio/BUDDHIST/7b.ogg",
+    "res://audio/BUDDHIST/8b.ogg",
+    "res://audio/BUDDHIST/9b.ogg"
+  ]
+}

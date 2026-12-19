@@ -1,0 +1,234 @@
+{
+ "name": "Distant Thunder",
+ "dir": "THUNDER",
+ "labels": [
+  "Rumble",
+  "Rumble",
+  "Low Thunder",
+  "Low Thunder",
+  "Thunder",
+  "Thunder+Light Rain",
+  "Thunder+Rain",
+  "Thunder+Rain",
+  "Rain",
+  "Rain"
+ ],
+ "presets": [
+  {
+   "n": "Meditation Room",
+   "v": [
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0
+   ]
+  },
+  {
+   "n": "White",
+   "v": [
+	0.18,
+	0.21,
+	0.24,
+	0.27,
+	0.3,
+	0.34,
+	0.38,
+	0.42,
+	0.46,
+	0.5
+   ]
+  },
+  {
+   "n": "Pink",
+   "v": [
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3,
+	0.3
+   ]
+  },
+  {
+   "n": "Brown",
+   "v": [
+	0.5,
+	0.46,
+	0.42,
+	0.38,
+	0.34,
+	0.3,
+	0.27,
+	0.24,
+	0.21,
+	0.18
+   ]
+  },
+  {
+   "n": "Zeroed",
+   "v": [
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0
+   ]
+  },
+  {
+   "n": "Still Dry",
+   "v": [
+	0.4,
+	0.4,
+	0.4,
+	0.4,
+	0.4,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0
+   ]
+  },
+  {
+   "n": "First Drops",
+   "v": [
+	0.4,
+	0.0,
+	0.4,
+	0.0,
+	0.4,
+	0.4,
+	0.0,
+	0.4,
+	0.0,
+	0.0
+   ]
+  },
+  {
+   "n": "Getting Wet",
+   "v": [
+	0.0,
+	0.4,
+	0.0,
+	0.4,
+	0.4,
+	0.4,
+	0.35,
+	0.35,
+	0.3,
+	0.2
+   ]
+  },
+  {
+   "n": "Calm Storm",
+   "v": [
+	0.5,
+	0.35,
+	0.35,
+	0.35,
+	0.35,
+	0.35,
+	0.4,
+	0.45,
+	0.45,
+	0.35
+   ]
+  },
+  {
+   "n": "Summer Rain",
+   "v": [
+	0.4,
+	0.4,
+	0.4,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.4,
+	0.4,
+	0.4
+   ]
+  },
+  {
+   "n": "Almost Gone",
+   "v": [
+	0.0,
+	0.4,
+	0.0,
+	0.0,
+	0.4,
+	0.0,
+	0.0,
+	0.2,
+	0.35,
+	0.35
+   ]
+  },
+  {
+   "n": "Distant Rumble",
+   "v": [
+	0.8,
+	0.5,
+	0.4,
+	0.3,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0,
+	0.0
+   ]
+  }
+ ],
+ "default": [
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4,
+  0.4
+ ],
+ "a": [
+  "res://audio/THUNDER/0b.ogg",
+  "res://audio/THUNDER/1a.ogg",
+  "res://audio/THUNDER/2b.ogg",
+  "res://audio/THUNDER/3a.ogg",
+  "res://audio/THUNDER/4a.ogg",
+  "res://audio/THUNDER/5b.ogg",
+  "res://audio/THUNDER/6b.ogg",
+  "res://audio/THUNDER/7a.ogg",
+  "res://audio/THUNDER/8b.ogg",
+  "res://audio/THUNDER/9b.ogg"
+ ],
+ "b": [
+  "res://audio/THUNDER/0a.ogg",
+  "res://audio/THUNDER/1b.ogg",
+  "res://audio/THUNDER/2a.ogg",
+  "res://audio/THUNDER/3b.ogg",
+  "res://audio/THUNDER/4b.ogg",
+  "res://audio/THUNDER/5a.ogg",
+  "res://audio/THUNDER/6a.ogg",
+  "res://audio/THUNDER/7b.ogg",
+  "res://audio/THUNDER/8a.ogg",
+  "res://audio/THUNDER/9a.ogg"
+ ]
+}

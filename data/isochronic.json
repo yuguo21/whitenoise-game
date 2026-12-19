@@ -1,0 +1,249 @@
+{
+  "name": "Isochronic Tones",
+  "dir": "ISOCHRONIC",
+  "labels": [
+    "Low Delta",
+    "Mid Delta",
+    "High Delta",
+    "Low Theta",
+    "High Theta",
+    "Low Alpha",
+    "High Alpha",
+    "Low Beta",
+    "Mid Beta",
+    "High Beta"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Deep Sleep",
+      "v": [
+        0.3,
+        0.5,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Deep Meditation",
+      "v": [
+        0.0,
+        0.3,
+        0.5,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Relaxed",
+      "v": [
+        0.0,
+        0.0,
+        0.3,
+        0.45,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Inspired",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.25,
+        0.4,
+        0.25,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Concentrated",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.25,
+        0.4,
+        0.25,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Learning",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2,
+        0.4,
+        0.2,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Alert",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2,
+        0.4,
+        0.2,
+        0.0
+      ]
+    },
+    {
+      "n": "Mind Power",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2,
+        0.4,
+        0.3
+      ]
+    }
+  ],
+  "default": [
+    0.0,
+    0.5,
+    0.4,
+    0.3,
+    0.2,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "a": [
+    "res://audio/ISOCHRONIC/0b.ogg",
+    "res://audio/ISOCHRONIC/1b.ogg",
+    "res://audio/ISOCHRONIC/2b.ogg",
+    "res://audio/ISOCHRONIC/3a.ogg",
+    "res://audio/ISOCHRONIC/4a.ogg",
+    "res://audio/ISOCHRONIC/5b.ogg",
+    "res://audio/ISOCHRONIC/6b.ogg",
+    "res://audio/ISOCHRONIC/7b.ogg",
+    "res://audio/ISOCHRONIC/8a.ogg",
+    "res://audio/ISOCHRONIC/9b.ogg"
+  ],
+  "b": [
+    "res://audio/ISOCHRONIC/0a.ogg",
+    "res://audio/ISOCHRONIC/1a.ogg",
+    "res://audio/ISOCHRONIC/2a.ogg",
+    "res://audio/ISOCHRONIC/3b.ogg",
+    "res://audio/ISOCHRONIC/4b.ogg",
+    "res://audio/ISOCHRONIC/5a.ogg",
+    "res://audio/ISOCHRONIC/6a.ogg",
+    "res://audio/ISOCHRONIC/7a.ogg",
+    "res://audio/ISOCHRONIC/8b.ogg",
+    "res://audio/ISOCHRONIC/9a.ogg"
+  ]
+}

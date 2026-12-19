@@ -1,0 +1,204 @@
+{
+  "name": "Fireworks",
+  "dir": "FIREWORKS",
+  "labels": [
+    "Stem 0",
+    "Stem 1",
+    "Stem 2",
+    "Stem 3",
+    "Stem 4",
+    "Stem 5",
+    "Stem 6",
+    "Stem 7",
+    "Stem 8",
+    "Stem 9"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "New Year on the Horizon",
+      "v": [
+        0.8,
+        0.0,
+        0.8,
+        0.9,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Neighbourhood Celebration",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8,
+        0.8,
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    {
+      "n": "Wedding Party",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9,
+        0.9,
+        0.0,
+        0.0,
+        0.4,
+        0.4
+      ]
+    },
+    {
+      "n": "Firecrackers",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.9,
+        0.0,
+        0.0,
+        0.7,
+        0.0,
+        0.9,
+        0.9
+      ]
+    },
+    {
+      "n": "Distant Riot",
+      "v": [
+        0.6,
+        0.0,
+        0.7,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "default": [
+    0.6,
+    1.0,
+    0.6,
+    0.6,
+    1.0,
+    0.6,
+    0.6,
+    0.6,
+    0.6,
+    0.6
+  ],
+  "a": [
+    "res://audio/FIREWORKS/0a.ogg",
+    "res://audio/FIREWORKS/1a.ogg",
+    "res://audio/FIREWORKS/2a.ogg",
+    "res://audio/FIREWORKS/3a.ogg",
+    "res://audio/FIREWORKS/4a.ogg",
+    "res://audio/FIREWORKS/5b.ogg",
+    "res://audio/FIREWORKS/6b.ogg",
+    "res://audio/FIREWORKS/7a.ogg",
+    "res://audio/FIREWORKS/8b.ogg",
+    "res://audio/FIREWORKS/9b.ogg"
+  ],
+  "b": [
+    "res://audio/FIREWORKS/0b.ogg",
+    "res://audio/FIREWORKS/1b.ogg",
+    "res://audio/FIREWORKS/2b.ogg",
+    "res://audio/FIREWORKS/3b.ogg",
+    "res://audio/FIREWORKS/4b.ogg",
+    "res://audio/FIREWORKS/5a.ogg",
+    "res://audio/FIREWORKS/6a.ogg",
+    "res://audio/FIREWORKS/7b.ogg",
+    "res://audio/FIREWORKS/8a.ogg",
+    "res://audio/FIREWORKS/9a.ogg"
+  ]
+}

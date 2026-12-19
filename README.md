@@ -1,0 +1,271 @@
+# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷
+
+Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即可，先进入**开始菜单**。
+
+> bat 里都用 `set "PROJ=%~dp0"` 再 `%PROJ:~0,-1%` 去掉结尾反斜杠，**不能**直接写 `--path "%~dp0"`：那样拼出来是 `"D:\...\game2d\"`，结尾的反斜杠会把后面的引号吃掉，Godot 收到一条非法路径，直接退出（双击时窗口一闪都没有）。
+
+## 开始菜单（menu.tscn，工程主场景）
+
+- 黑底纯文字列表，七个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）。
+- `↑ ↓` 或 `W / S` 选择，`Enter` 或 `空格` 进入，`Esc` 退出；也可以直接用鼠标点。
+- 两个游戏里按 `Esc` 都回到菜单。
+
+## Black Hole · 夜路（blackhole.tscn）
+
+- 画面：一个人走在夜晚的公路上（星空、远山、路边树剪影、电线杆和下垂的电线、草丛、公路虚线），**天上有一只巨大的眼睛一直盯着他**——眼睛固定在画面的天上、跟着相机走，眼珠始终偏向人物的头，每隔几秒眨一下；越往深处走，眼睛越大、天空和眼白越红、眨得越勤。
+- 手电筒和 `user_text.json` 的照字规则**与雨天漫步完全相同**（同一套 `flashlight.gd` / `texts.gd` / `text_store.gd`）。
+- 声音：`data/blackhole.json` + `audio/INTERGALACTIC/` 的 20 个 ogg（Black Hole 原站的 10 图层 × A/B），播放逻辑仍是 `audio_engine.gd`。
+- **越走越深**：深度 = `smoothstep(260, 3300, 人物 x)`，走的路越多声音越沉。按深度在 4 个档位之间插值：
+
+| 深度 | 档位 |
+|---|---|
+| 0.00 | 原站预设 Serenity（公路入口 · 安静） |
+| 0.32 | 原站预设 Inner Voices（夜路 · 被注视） |
+| 0.62 | 原站预设 Cosmic Work In Progress（声音开始下沉） |
+| 1.00 | 自定义深处 `[0.62,0.58,0.46,0.44,0.36,0.42,0.50,0.40,0.48,0.34]`（夜路尽头 · 深处） |
+
+- 可走范围 x = 60 ~ 3540，世界宽 3600。
+
+## 底部功能按钮（两个游戏都有，control_bar.gd）
+
+底部原来的提示文字已删掉，换成左下角一排按钮：
+
+- **返回开始**：回到开始菜单（`menu.tscn`），和按 Esc 一样。
+- **手电：开/关**：等同于按 F。
+- **定时退出**：点一次换一档，循环 关 → 5 → 15 → 30 → 60 分钟 → 关；开了以后按钮显示剩余时间（如「定时退出 04:57」），倒计时到 0 自动退出。
+- **自动走路**：走到路的尽头掉头走回另一头，来回循环；再点一下停止；中途按方向键也会自动停止自动走路。
+
+按钮只响应鼠标点击，不抢键盘焦点（空格暂停、方向键走路照旧）。
+
+## Isochronic Tones · 星空（isochronic.tscn）
+
+- 画面：深蓝夜空 + 远山 + 地面；天上有 **10 颗不同颜色的星星**（红、橙、黄、绿、青、蓝、紫、粉、白、金），彼此用很淡的线连成星座；路边每隔 560 px 一根路灯柱（柱旁不写字）：**玩家走进哪一段，那一段的路灯就点亮**（灯头亮起并在地面打出一片光池），其它路灯是暗的，路的尽头那根永远不亮。
+- **13 段路 = 13 个 myNoise 预设**（顺序同 myNoise 页面）：冥想室 Meditation Room / 白色 White / 粉色 Pink / 棕色 Brown / 专注状态 Zeroed / 深度睡眠 Deep Sleep / 深度冥想 Deep Meditation / 放松 Relaxed / 充满灵感的 Inspired / 专注 Concentrated / 学习 Learning / 清醒 Alert / 脑力 Mind Power。
+- 世界 x：段 1 从 120 开始，每段 560 宽，共 13 段到 7400；可走范围 80 ~ 7340。**走到哪一段，声音就切到那一段的预设**（10 个波段 Low Delta → High Beta 的整组取值，`audio_engine.gd` 自带约 0.5 秒的音量平滑）。注：冥想室（第 1 段）和 Zeroed（第 5 段）在原站的预设值就是全 0，所以这两段是静音，照原样保留。
+- **星星重新排列**：每进一个新段落，10 颗星就飘到该段专属的一组新位置（按段落号做固定种子生成，每次进去图案一样；按顺序依次出发，约 1 秒飘到位）。
+- 手电筒 + `user_text.json` 照字与另外两个游戏完全相同（同一套 `flashlight.gd` / `texts.gd` / `text_store.gd`）；底部按钮条也一样。
+- 声音：`data/isochronic.json` + `audio/ISOCHRONIC/` 的 20 个 ogg（10 图层 × A/B）。
+## Buddhist Ceremony · 天上那张嘴（ceremony.tscn）
+
+- 画面：暮色天空（顶深紫蓝、地平线暖橙）+ 远山 + 石板路；天空正中央有一张**巨大的嘴一直在说话**（固定在画面天上、跟着相机走）：几组音节节奏叠在一起开合，偶尔有一小段换气把嘴合上；张大了能看见舌头和上下两排牙，两侧有声波弧线。
+- **12 段路 = 12 个 myNoise 预设**（顺序同页面）：冥想室 Meditation Room / 白色 White / 粉色 Pink / 棕色 Brown / 专注状态 Zeroed / 清晨火祭 Morning Fire Ceremony / 恍惚 Trancer / 仪式鼓 Ritual Drumming / 大师 Grand Master / 二重诵唱 Singing Duet / 朝圣者 Pilgrims / 祈祷与呼喊 Pray and Shout。
+- 世界 x：段 1 从 120 开始，每段 560 宽，共 12 段到 6840；可走范围 80 ~ 6780。**走进哪一段，声音就切到那一段的预设**，同时那一段段头的路灯点亮（其它路灯是暗的，柱旁不写字）。注：冥想室（第 1 段）和 Zeroed（第 5 段）原站预设值就是全 0，是静音。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）与其他游戏完全相同。
+- 声音：`data/ceremony.json` + `audio/BUDDHIST/` 的 20 个 ogg（10 图层 × A/B）。
+## Fireworks · 夜晚的烟花（fireworks.tscn）
+
+- 画面：深夜星空 + 远山 + 地面；天上不断有烟花升空炸开——火箭拖着尾焰从地面升起，到高处炸成 64 颗火花（三种花型：环 + 内芯 / 柳枝 / 双色），带爆闪光环、火花尾焰和重力下坠。烟花在相机附近按世界坐标生成，走一路放一路。
+- **10 段路 = 10 个 myNoise 预设**（顺序同页面）：冥想室 Meditation Room / 白色 White / 粉色 Pink / 棕色 Brown / 专注状态 Zeroed / 远方的新年 New Year on the Horizon / 街坊庆典 Neighbourhood Celebration / 婚礼喜宴 Wedding Party / 爆竹 Firecrackers / 远处喧闹 Distant Riot。
+- 世界 x：段 1 从 120 开始，每段 560 宽，共 10 段到 5720；可走范围 80 ~ 5660。**走进哪一段，声音就切到那一段的预设**；烟花颜色换成该段色系（色相 = 段号/10，如第 6 段是青色），段头路灯点亮（柱旁不写字）。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）与其他游戏完全相同。
+- 声音：`data/fireworks.json` + `audio/FIREWORKS/` 的 20 个 ogg（10 个 Stem 图层 × A/B）。注：冥想室（第 1 段）和 Zeroed（第 5 段）原站预设值全为 0，是静音。
+## Berber Tent · 月下帐篷（berber.tscn）
+
+- 画面：撒哈拉沙漠的夜晚。**上空的夜空挂着大月亮、星星和天上慢慢走过的骆驼商队剪影**（五匹骆驼、第一匹带骑手，缰绳相连，跟着相机循环走过），帐内时从顶棚和布幔之间也能看到这片夜空。
+- **12 段路按「帐外 → 帐内 → 睡 → 茶 → 厨房」排列**（不再按页面顺序），顺序与预设：
+  1 冥想室 Meditation Room（帐外静夜沙丘，静音）/ 2 沙漠的风 Desert Wind（沙尘风线）/ 3 风吹帐篷 Wind on a Tent（条纹外帐被风鼓动、门口帘子拍打）/ 4 白色 White（掀帘入帐，吊灯、叠好的毯子）/ 5 粉色 Pink（靠垫堆、铜托盘矮桌、粉灯罩）/ 6 棕色 Brown（木箱、挂毯、棕靠垫）/ 7 专注状态 Zeroed（熄了的炉子、冷锅、空毯子，整段加一层冷色，静音）/ 8 午睡时间 Nap Time（垫上裹毯睡觉的人，飘 z 字）/ 9 深度睡眠 Deep Sleep（两个人睡）/ 10 下午茶时间 Tea Time（炉火、水壶沸腾、壶盖跳动、蒸汽）/ 11 柏柏尔厨房 Berber Kitchen（炉上大锅、墙边木架罐子、挂着的辣椒和蒜串）/ 12 慢食时光 Slow Food（炭火上的塔吉锅慢冒热气，配茶盘）。
+- 世界 x：`START_X=120`、每段 560，`TENT_X=1800` 是帐篷门口：往左是外面沙丘和外帐（1230~1800），往右是帐内（1800~6840）。**走进哪一段，声音就切到那一段的预设**（10 层：Wind Gusts / Flapping / Sleepy Wind / Howling Wind / Snoring / Sleeping / Gas Stove / Boiling / Berber Kitchen / Cooking），并点亮那一段的灯（帐外是立灯，帐内是吊灯）。注：冥想室（第 1 段）和 Zeroed（第 7 段）原站预设值全为 0，是静音。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）与其他游戏完全相同。
+- 声音：`data/berber.json` + `audio/BERBER/` 的 20 个 ogg（10 图层 × A/B）。
+## Dark Dungeon · 蓝鲸（dungeon.tscn）
+
+- 画面：幽暗的地牢——洞顶石钟乳剪影、远壁、石板地面、飘着的尘埃微光；**上空有一只半透明的蓝色鲸鱼在游荡**：跟着相机左右缓慢巡游（约 40 秒一个来回）、上下轻微起伏、随游动方向轻微倾斜并翻转朝向、胸鳍缓慢扇动；**每隔 5~10 秒张开一次嘴**（下颚绕铰点转开约 26°，露出暗色口腔和舌头），张嘴时嘴边冒泡泡、头顶喷水孔喷一小股水汽，合上后过一会儿再张。
+- **12 段路 = 12 个 myNoise 预设**（顺序同页面）：冥想室 Meditation Room / 白色 White / 粉色 Pink / 棕色 Brown / 专注状态 Zeroed / 逃脱 The Escape / 火把行进 Torch Walk / 死路 Dead End / 黑暗回声 Dark Echoes / 地窖 The Cellar / 锁链 Chains and Locks / 深渊 Abyss。
+- 世界 x：段 1 从 120 开始，每段 560 宽，共 12 段到 6840；可走范围 80 ~ 6780。**走进哪一段，声音就切到那一段的预设**，同时那一段段头的火把柱点亮（柱旁不写字）。注：冥想室（第 1 段）和 Zeroed（第 5 段）原站预设值全为 0，是静音。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）与其他游戏完全相同。
+- 声音：`data/dungeon.json` + `audio/DUNGEON/` 的 20 个 ogg（10 图层 × A/B）。
+## Distant Thunder 玩法
+
+- `← →` 或 `A / D` 左右走动，`空格` 暂停/继续声音，`F` 开/关手电筒（默认开着）。
+- 左边是岩檐下的干燥处，往右走雨一点点变大，到最右边是瓢泼大雨。
+- 人物手里拿着一支手电筒，固定朝人物面向的方向、略偏下打出一束光；走进暴雨里能看见雨丝被照亮。
+- 世界里散着别人留下的字（来自 `user_text.json`），**只有被手电筒的光锥照到才显形**，光移开就暗回去。
+
+## 手电筒
+
+- 位置：握在手里（人物坐标的 `facing*22, -33` 处），跟着人物走、跟着朝向左右翻面。
+- 方向：**固定朝前、略偏下 0.04 rad（约 2.3°）**，不能用上下键调；想转头就转身走。
+- 光锥：半角 22°、射程 500 px，加色混合（`CanvasItemMaterial.BLEND_MODE_ADD`）画成两层锥形 + 灯头光晕，叠在场景和人物之上、留言与雨水之下。
+- 雨水被照亮：`rain_field.gd` 每帧拿到换算到屏幕坐标的光锥，落在锥里的雨丝变亮变粗、溅射弧线也变亮。
+- `F` 开关，默认开；关灯后光柱、雨丝高亮、留言全部消失，HUD 显示「手电筒 关」。
+
+## 留言数据：user_text.json
+
+所有字都来自工程根目录的 `user_text.json`（只读，不改写）。文件被存盘后游戏会在 0.5 秒内**自动重新读取并重排**，不用重启。
+
+当前格式（扁平数组，每条一个对象）：
+
+```json
+[
+	{
+		"name": "徐平平",
+		"position": "30,0",
+		"content": "大家都睡了吗？",
+		"date": "2026-12-17 12:18"
+	},
+	{
+		"name": "徐平平",
+		"position": "201,0",
+		"content": "大家好！",
+		"date": "2026-12-17 12:18"
+	}
+]
+```
+
+- `name` 写这句话的人，`position` 是 `"x,y"`：`x` 是世界里的横坐标，`y` 是往上抬多少（0 = 地面），`content` 正文，`date` 时间。
+- 旧格式（`[{"李大力":{"position":…,"content":…}}]`）也还能读，两种混着写都行。
+- 文字**左边缘就落在坐标 x 上**（position 的 x 就是这条文字的 x 坐标），往上排在那条坐标的竖线上方，只有被光锥扫到才显形；光移开就暗回去。
+- 全角逗号 `，`、全角引号这些手写标点只在**字符串外面**自动纠正成半角，正文里的中文标点（比如「大家好，我是…」里的「，」）原样保留。
+- 世界左边多留了 320 px（`scenery.gd` 的 `LEFT = -320`，相机 `limit_left` 同步），`x=30` 这种很小的坐标也能整个露在画面里。
+
+## 排版：同坐标 / 靠近的坐标不叠字
+
+`texts.gd` 的 `compute_layout()` 负责排版，完全按实际文字宽度算，不是固定行高硬叠：
+
+1. 每条正文超过 320 px 就按字折行（中文没有空格，逐字折最稳），名字·时间小字也算进方框宽度。
+2. 每条留言得到一个包围框：宽度取最长一行的实际像素宽，高度 = 行数 × 22 + 16（有名字·时间时）。
+3. 按 x 从左到右依次落位，框的左边就是坐标 x（文字左对齐），底边在坐标锚点高度上；**新框只要和已放好的任何一个框相交（横向、纵向各留 12 / 8 px 空隙），就把整条抬到那个框的上边**，再重新检查，直到不碰任何框。
+4. 所以同坐标的多条会往上摞，x 相近、字又宽的两条也会错开，不会糊在一起。
+
+改一下 `texts.gd` 顶部的常量就能调：`MAX_TEXT_W`（单行最宽）、`LINE_H`（行高）、`PAD_X / PAD_Y`（框间最小空隙）。
+
+## 光照判定
+
+留言的显形亮度由它在光锥里的位置决定，不是简单的开关：
+
+```
+角度差 fa = 1 - |夹角| / 光锥半角      （在半角之外直接为 0，看不见）
+距离   fd = 1 - 距离 / 照射距离
+亮度   = clamp(pow(fa, 0.72) * (0.45 + 0.55 * fd) * 1.9, 0, 1)
+```
+
+- 每条留言还有 7/s 的指数平滑，所以是淡入淡出，不会硬闪。
+- 判定用的是那个坐标点（`GROUND_Y - 64 - y`），同一坐标叠起来的多条字共享这一个点。
+
+## 音频逻辑（完全照 myNoise）
+
+声音只用一份素材：`audio/THUNDER/` 里 Distant Thunder 的 20 个 ogg（10 图层 × A/B 两条互不相同的录音）。
+
+1. **A/B 双流交替**：每层同时只播一条，当当前段**剩余不到 1 秒**时，另一条从 0 开始播、两条同时跑 1 秒交叉淡化，旧的再跑 0.2 秒后停掉。这样长听不出循环接缝。
+2. **音量换算**：`音量 = 滑块值³ × 主音量`，和原站 `volume^3` 一致，所以 0.4 的滑块只有约 6% 能量，手感才对。
+3. **预设即状态**：直接使用原站那 12 套预设（Still Dry / First Drops / Getting Wet / Calm Storm …）的 10 个数值，天气变化时在这些档位之间插值，不做硬切。
+4. 启动时 1 秒淡入，避免突然出声。
+
+对应关系（雨强 0→1）：
+
+| 雨强 | 用到的预设 | 场景里的状态 |
+|---|---|---|
+| 0.00 | Still Dry | 岩檐下 · 干燥 |
+| 0.22 | First Drops | 零星落雨 |
+| 0.50 | Getting Wet | 雨势渐起 |
+| 0.78 | Calm Storm | 风雨交加 |
+| 1.00 | Calm Storm ×1.35（自定义） | 暴雨如注 |
+
+## 天气 → 画面
+
+- 雨丝是屏幕空间的线段，方向和"风速/落速"一致，跟着风斜着下；落地生成溅射弧线。
+- 植物全部代码绘制：草叶和树冠用 `sin(t + seed) × 风力` 摆动，和雨强同源。
+- 天空、云层、远山、水洼随雨强变暗变湿；雷雨时随机闪白一下。
+- 相机水平跟随，世界 x 从 -320 到 3000，可走范围 60~2940。
+
+## 文件
+
+```
+game2d/
+├─ 运行游戏.bat        直接开跑（进开始菜单）
+├─ 打开编辑器.bat      用 Godot 编辑器打开
+├─ project.godot       主场景 = menu.tscn
+├─ menu.tscn           开始菜单（纯文字列表）
+├─ main.tscn           Distant Thunder 雨天漫步（只有一个根节点，子节点全部代码创建）
+├─ blackhole.tscn      Black Hole 夜路
+├─ isochronic.tscn     Isochronic Tones 星空
+├─ ceremony.tscn       Buddhist Ceremony 天上那张嘴
+├─ fireworks.tscn      Fireworks 夜晚的烟花
+├─ dungeon.tscn        Dark Dungeon 蓝鲸
+├─ berber.tscn         Berber Tent 月下帐篷
+├─ user_text.json      留言数据（只读）
+├─ data/thunder.json   从 cfg/thunderNoiseGenerator.js 转出来的配置（图层标签、预设、20 条音频路径）
+├─ data/blackhole.json 从 cfg/intergalacticSoundscapeGenerator.js 转出来的配置
+├─ data/isochronic.json 从 cfg/isochronicBrainwaveGenerator.js 转出来的配置
+├─ data/ceremony.json  从 cfg/buddhistTempleCeremonySoundscapeGenerator.js 转出来的配置
+├─ data/fireworks.json 从 cfg/fireworksNoiseGenerator.js 转出来的配置
+├─ data/dungeon.json   从 cfg/dungeonRPGSoundscapeGenerator.js 转出来的配置
+├─ audio/DUNGEON/      20 个 ogg
+├─ data/berber.json    从 cfg/berberTentSoundscapeGenerator.js 转出来的配置（12 预设）
+├─ audio/BERBER/       20 个 ogg
+├─ audio/FIREWORKS/    20 个 ogg
+├─ audio/BUDDHIST/     20 个 ogg
+├─ audio/ISOCHRONIC/   20 个 ogg
+├─ audio/THUNDER/      20 个 ogg，17.4 MB（从库里复制的同一份素材）
+├─ audio/INTERGALACTIC/ 20 个 ogg，11.3 MB
+└─ scripts/
+   ├─ menu.gd          开始菜单
+   ├─ touch_pad.gd     手机端虚拟摇杆（屏幕任意位置按下即出摇杆、左右拖动控制走路，底部按钮条区域除外；支持多指，PC 鼠标拖动也行），由 control_bar 自动挂载
+   ├─ control_bar.gd   底部功能按钮条（返回开始/手电/定时退出/自动走路）
+   ├─ main.gd          天气状态、预设插值、闪电、相机、手电筒开关、读 user_text.json、光照判定
+   ├─ bh_main.gd       Black Hole：深度、相机、手电筒、留言照明、深度→档位插值
+   ├─ bh_world.gd      Black Hole 画面：夜空/星星/远山/公路/树/电线杆/巨眼
+   ├─ bh_hud.gd        Black Hole 的 HUD
+   ├─ iso_main.gd      Isochronic：段落判定、预设切换、相机/手电/留言
+   ├─ iso_world.gd     星空：夜空、10 颗彩星（每段重新排列）、立柱与段落名
+   ├─ iso_hud.gd       星空的 HUD（段落 N/13、预设名、手电状态）
+   ├─ cer_main.gd      Buddhist Ceremony：段落判定、预设切换、相机/手电/留言
+   ├─ cer_world.gd     暮色天空、石路、12 段路灯、会说话的巨嘴
+   ├─ cer_hud.gd       祭典版 HUD（段落 N/12、预设名、手电状态）
+   ├─ fw_main.gd       Fireworks：段落判定、预设切换、相机/手电/留言
+   ├─ fw_world.gd      夜空、石路、10 段路灯、烟花粒子（火箭/爆闪/火花）
+   ├─ fw_hud.gd        烟花版 HUD（段落 N/10、预设名、手电状态）
+   ├─ dg_main.gd       Dark Dungeon：段落判定、预设切换、相机/手电/留言
+   ├─ dg_world.gd      地牢（石钟乳/地面/火把柱）+ 半透明蓝鲸（巡游、张嘴、泡泡）
+   ├─ dg_hud.gd        地牢版 HUD（段落 N/12、预设名、手电状态）
+   ├─ br_main.gd       Berber Tent：段落判定、按叙事顺序取预设、相机/手电/留言
+   ├─ br_world.gd      沙漠夜空（大月亮/星空/骆驼商队剪影）+ 外帐/帐内 + 12 段炉火睡铺茶厨
+   ├─ br_hud.gd        帐篷版 HUD（段落 N/12、预设名、手电状态）
+   ├─ text_store.gd    读 user_text.json（两个游戏共用）
+   ├─ audio_engine.gd  myNoise 播放逻辑（A/B 交叉、v³ 音量、预设）
+   ├─ scenery.gd       天空/云/远山/地面/水洼/树/草/岩檐
+   ├─ rain_field.gd    雨丝与溅射（光锥里的雨丝会被照亮）
+   ├─ player.gd        玩家 + 手里的手电筒外壳
+   ├─ flashlight.gd    手电筒光锥（固定朝前略偏下，加色混合）
+   ├─ texts.gd         只画被照亮的留言
+   └─ hud.gd           左上天气状态/手电筒状态 + 底部操作提示（右上音量面板已删）
+```
+
+## 调试参数
+
+- `--shot` / `--shot:1800`：把玩家瞬移到指定 x，3.5 秒后截图到项目根目录再退出。
+- `--face:-1`：截图时让人物朝左（用于照左侧的文字）。
+- `--lamp:0`：截图时关掉手电筒。
+- `--save:名字.png`：指定截图文件名。
+- `--debug-audio`：跑 30 秒，打印 A/B 换流情况与各层电平。
+- `--press:auto` / `--press:timer` / `--press:lamp`：截图前点一下对应的功能按钮。
+- `--wait:X`（Buddhist Ceremony / Fireworks / Dark Dungeon / Berber Tent）：覆盖截图前 3.5 秒的等待，用来看嘴的不同相位、烟花炸开瞬间、鲸鱼张嘴或骆驼走过月亮的时刻。
+
+例：
+
+```
+Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d -- --shot:2400
+Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d -- --shot:480 --face:-1 --save:fl_texts.png
+# Black Hole（同样支持 --shot / --face / --lamp / --save / --debug-audio）
+Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d res://blackhole.tscn -- --shot:2600 --face:1 --save:bh.png
+# 菜单截图：-- --save:menu.png（--sel:1 选中第二项）
+```
+
+## 注意
+
+- 素材版权属 myNoise.net（Stéphane Pigeon），仅供本人离线自用，**不要分发这个工程或导出的包**。
+- **手机端操作**：虚拟摇杆（`scripts/touch_pad.gd`，挂在底部按钮条里，7 个游戏自动生效）——屏幕任意位置（底部按钮条以上）按下就出现摇杆，左右拖动控制角色行走、松手即停；没按时摇杆停在左下角做提示；底部四个功能按钮和开始菜单都能直接用手指点；`project.godot` 已设横屏 `window/handheld/orientation=0`。调试：`-- --touch:L` / `-- --touch:R` 自动按住 1.2 秒并打印角色位移。
+- 已接入 Distant Thunder、Black Hole、Isochronic Tones、Buddhist Ceremony、Fireworks、Dark Dungeon、Berber Tent 七款；想加别的生成器，把对应 `audio/<目录>/` 复制进来，再照 `data/thunder.json` 生成一份配置即可，`audio_engine.gd` 不用改。
+- 新拷进来的 ogg 需要先让 Godot 导入一次（命令行：`Godot_..._console.exe --headless --path <工程> --import`），否则会报 `No loader found for resource`。
+## 导出 Android APK
+
+- 已配好 `export_presets.cfg`（预设名 `Android`，包名 `com.whitenoise.weatherwalk`，应用名「白噪音」，架构 arm64-v8a，横屏，签名用 Godot 自带 debug keystore）。
+- 导出（调试签名版）：`Godot_v4.7.2-stable_mono_win64_console.exe --headless --path D:\WorkSpace\myNoise\game2d --export-debug "Android" D:\WorkSpace\myNoise\game2d\build\whitenoise.apk`
+- 产物：`build/whitenoise.apk`。SDK 在 `%LOCALAPPDATA%\Android\Sdk`，导出模板在 `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`。
+- 上架应用商店要换成正式 release keystore 并导出 release 版（`--export-release`）。
+
+## 图标（icon/）
+
+- `icon_square.svg`：方形版（满幅背景、直角）；`icon_round.svg`：圆角版（透明圆角，已设为工程图标 `config/icon`，导出 APK 时自动用作应用图标）。
+- 图案：夜空、淡黄色月亮与星星下，一只垂耳小狗蜷在紫色坐垫上睡觉，头顶飘着三枚 Zzz。
+- 预览图见 `screenshots/icon_square_preview.png` / `icon_round_preview.png`（1024×1024）。

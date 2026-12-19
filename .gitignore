@@ -1,0 +1,11 @@
+# Godot 4 缓存与导入缓存
+.godot/
+*.translation
+
+# 导出产物（APK 发在 GitHub Release，不进仓库）
+build/
+
+# 临时文件
+*.log
+*.tmp
+*.bak

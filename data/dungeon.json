@@ -1,0 +1,234 @@
+{
+  "name": "Dark Dungeon",
+  "dir": "DUNGEON",
+  "labels": [
+    "Rumble",
+    "Tone",
+    "Tone",
+    "Lock",
+    "Lock",
+    "Torch",
+    "Steps",
+    "Chain",
+    "Chain",
+    "Water Drops"
+  ],
+  "presets": [
+    {
+      "n": "Meditation Room",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "White",
+      "v": [
+        0.18,
+        0.21,
+        0.24,
+        0.27,
+        0.3,
+        0.34,
+        0.38,
+        0.42,
+        0.46,
+        0.5
+      ]
+    },
+    {
+      "n": "Pink",
+      "v": [
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "n": "Brown",
+      "v": [
+        0.5,
+        0.46,
+        0.42,
+        0.38,
+        0.34,
+        0.3,
+        0.27,
+        0.24,
+        0.21,
+        0.18
+      ]
+    },
+    {
+      "n": "Zeroed",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "The Escape",
+      "v": [
+        0.3,
+        0.4,
+        0.4,
+        0.4,
+        0.3,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Torch Walk",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.35,
+        0.25,
+        0.0,
+        0.0,
+        0.25
+      ]
+    },
+    {
+      "n": "Dead End",
+      "v": [
+        0.0,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.3,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "n": "Dark Echoes",
+      "v": [
+        0.7,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.25,
+        0.4,
+        0.0,
+        0.0,
+        0.25
+      ]
+    },
+    {
+      "n": "The Cellar",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.4
+      ]
+    },
+    {
+      "n": "Chains and Locks",
+      "v": [
+        0.0,
+        0.0,
+        0.0,
+        0.3,
+        0.3,
+        0.0,
+        0.0,
+        0.3,
+        0.3,
+        0.0
+      ]
+    },
+    {
+      "n": "Abyss",
+      "v": [
+        0.6,
+        0.4,
+        0.4,
+        0.2,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "default": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+  ],
+  "a": [
+    "res://audio/DUNGEON/0a.ogg",
+    "res://audio/DUNGEON/1b.ogg",
+    "res://audio/DUNGEON/2a.ogg",
+    "res://audio/DUNGEON/3a.ogg",
+    "res://audio/DUNGEON/4a.ogg",
+    "res://audio/DUNGEON/5b.ogg",
+    "res://audio/DUNGEON/6b.ogg",
+    "res://audio/DUNGEON/7a.ogg",
+    "res://audio/DUNGEON/8a.ogg",
+    "res://audio/DUNGEON/9a.ogg"
+  ],
+  "b": [
+    "res://audio/DUNGEON/0b.ogg",
+    "res://audio/DUNGEON/1a.ogg",
+    "res://audio/DUNGEON/2b.ogg",
+    "res://audio/DUNGEON/3b.ogg",
+    "res://audio/DUNGEON/4b.ogg",
+    "res://audio/DUNGEON/5a.ogg",
+    "res://audio/DUNGEON/6a.ogg",
+    "res://audio/DUNGEON/7b.ogg",
+    "res://audio/DUNGEON/8b.ogg",
+    "res://audio/DUNGEON/9b.ogg"
+  ]
+}
