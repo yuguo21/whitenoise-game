@@ -1,4 +1,4 @@
-# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒
+# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒 / Dark Seas 暗夜之海
 
 Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即可，先进入**开始菜单**。
 
@@ -6,9 +6,10 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 
 ## 开始菜单（menu.tscn，工程主场景）
 
-- 黑底纯文字列表，九个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）。
-- `↑ ↓` 或 `W / S` 选择，`Enter` 或 `空格` 进入，`Esc` 退出；也可以直接用鼠标点。
-- 两个游戏里按 `Esc` 都回到菜单。
+- 黑底纯文字列表，十个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）、`Flying Fortress · 飞行堡垒`（`res://flying.tscn`）、`Dark Seas · 暗夜之海`（`res://darkseas.tscn`）。
+- **双击进入**：鼠标双击（或触屏连续轻点两下同一项，约 0.38 秒内）进入该世界；键盘 `↑ ↓` / `W S` 选择，`Enter` / `空格` 进入，`Esc` 退出。
+- **单击拖动滑动列表**：按住（鼠标左键或单指）上下拖动即可滚动列表，松手有惯性；滚轮也行。10 项超出可视区（列表区 y 228~628），右侧有滚动条和 ▲▼ 提示。轻点一下只选中不进入。触摸屏会模拟一份鼠标事件，菜单在触摸后 0.9 秒内忽略鼠标事件，避免一次轻点被误判成双击；列表绘制在带 `clip_contents` 的子 Control（`scripts/menu_list.gd`）里，只画可视部分。
+- 游戏里按 `Esc` 都回到菜单。
 
 ## Black Hole · 夜路（blackhole.tscn）
 
@@ -107,6 +108,22 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 - 世界 x：`START_X=120`、每段 560，共 14 段到 7960；**走进哪一段，声音就切到那一段的预设**（10 层：Rumble / Props×7 / Radio×2）。注：冥想室（第 1 段）和 Zeroed（第 13 段）原站预设值全为 0，是静音；静音段 `calm=1`，云、螺旋桨、高炮、沙暴、弹舱气流全部停住。
 - 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
 - 声音：`data/flying.json`（从 `cfg/propellerNoiseGenerator.js` 转出，14 预设）+ `audio/FORTRESS/` 的 20 个 ogg（约 4.8 MB）。
+## Dark Seas · 暗夜之海（darkseas.tscn）
+
+- 画面：深夜的海边，玩家提着手电在岸滩上走（全部代码绘制）——星空与月亮（带光晕和海面上的碎银倒影）、四层起伏的浪（远到近，带浪尖白沫和拍岸泡沫线）、礁石与碎石沙滩、海上的船。
+- **9 段路按叙事重排**（方案 B），myNoise 这个生成器只有 9 个预设，正好一段一个：
+  1 无风夜海 Meditation Room（全零静音：黑海、满月、海面定格、淡雾）
+  2 月光如昼 White（白月光铺满海面、细碎银浪、天空最亮）
+  3 薄暮粉霞 Pink（粉紫晚霞、海面泛粉）
+  4 暗褐涌流 Brown（褐暗浑浊的深海、层层涌浪、低频厚重）
+  5 平静海浪 Calm Ocean Waves（平缓涌浪、银亮海面、白沫多）
+  6 停泊 Holds（近岸三艘抛锚的帆船：桅杆、卷帆、缆绳、锚链、暖黄船灯和倒影）
+  7 水手哀歌 Sailors Lament（幽灵大帆船 The Pilgrim 慢慢漂在海上：淡青破帆、艉楼幽灵窗、桅顶幽灯、船首灯、鬼火、向外扩散的声波弧线和浓雾）
+  8 海上风暴 Storm At Sea（乌云压顶、狂风巨浪、斜雨、闪电劈到海平线、倾斜颠簸的破帆船、画面晃动）
+  9 死寂 Zeroed（全零静音：风浪雨骤停、海面定格、浓雾、最暗）
+- 世界 x：`START_X=120`、每段 560，共 9 段到 5160；**走进哪一段，声音就切到那一段的预设**（10 层：The Pilgrim 0 / Poltergeist 2 / Anchored 0 / Underwater 3 / Open Sea 0 / Irish Coast 1 / Anchored 2 / Anchored 5 / Open Sea 5 / The Pilgrim 9，多层复用同一批 ogg）。注：Meditation Room（第 1 段）和 Zeroed（第 9 段）原站预设值全为 0，是静音；静音段 `calm=1`，浪、云、雨全部停住。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
+- 声音：`data/darkseas.json`（从 `cfg/customDarkWaters.js` 转出，9 预设）+ `audio/DARKSEAS/` 的 12 个 ogg（约 5.1 MB，CUSTOM_DARKWATERS 原样拷入）。
 ## Dark Dungeon · 蓝鲸（dungeon.tscn）
 
 - 画面：幽暗的地牢——洞顶石钟乳剪影、远壁、石板地面、飘着的尘埃微光；**上空有一只半透明的蓝色鲸鱼在游荡**：跟着相机左右缓慢巡游（约 40 秒一个来回）、上下轻微起伏、随游动方向轻微倾斜并翻转朝向、胸鳍缓慢扇动；**每隔 5~10 秒张开一次嘴**（下颚绕铰点转开约 26°，露出暗色口腔和舌头），张嘴时嘴边冒泡泡、头顶喷水孔喷一小股水汽，合上后过一会儿再张。
@@ -225,6 +242,7 @@ game2d/
 ├─ berber.tscn         Berber Tent 月下帐篷
 ├─ autumn.tscn         Autumn Walk 秋日漫步
 ├─ flying.tscn         Flying Fortress 飞行堡垒
+├─ darkseas.tscn       Dark Seas 暗夜之海
 ├─ user_text.json      留言数据（只读）
 ├─ data/thunder.json   从 cfg/thunderNoiseGenerator.js 转出来的配置（图层标签、预设、20 条音频路径）
 ├─ data/blackhole.json 从 cfg/intergalacticSoundscapeGenerator.js 转出来的配置
@@ -236,6 +254,8 @@ game2d/
 ├─ data/berber.json    从 cfg/berberTentSoundscapeGenerator.js 转出来的配置（12 预设）
 ├─ data/autumn.json    从 cfg/autumnWalkSoundscapeGenerator.js 转出来的配置（12 预设）
 ├─ data/flying.json    从 cfg/propellerNoiseGenerator.js 转出来的配置（14 预设）
+├─ data/darkseas.json  从 cfg/customDarkWaters.js 转出来的配置（9 预设）
+├─ audio/DARKSEAS/     12 个 ogg，约 5.1 MB（CUSTOM_DARKWATERS 原样拷入）
 ├─ audio/FORTRESS/     20 个 ogg，约 4.8 MB（PROPELLER 原样拷入）
 ├─ audio/AUTUMN/       20 个 ogg，约 16.7 MB（AUTUMNWALK 原样拷入）
 ├─ audio/BERBER/       20 个 ogg
@@ -245,7 +265,8 @@ game2d/
 ├─ audio/THUNDER/      20 个 ogg，17.4 MB（从库里复制的同一份素材）
 ├─ audio/INTERGALACTIC/ 20 个 ogg，11.3 MB
 └─ scripts/
-   ├─ menu.gd          开始菜单
+   ├─ menu.gd          开始菜单（双击进入、单击拖动滑动、滚轮、键盘；调试 --sel / --scroll）
+   ├─ menu_list.gd     菜单列表区（clip_contents 裁剪绘制，只画可视项）
    ├─ touch_pad.gd     手机端虚拟摇杆（屏幕任意位置按下即出摇杆、左右拖动控制走路，底部按钮条区域除外；支持多指，PC 鼠标拖动也行），由 control_bar 自动挂载
    ├─ control_bar.gd   底部功能按钮条（返回开始/手电/定时退出/自动走路）
    ├─ main.gd          天气状态、预设插值、闪电、相机、手电筒开关、读 user_text.json、光照判定
@@ -273,6 +294,9 @@ game2d/
    ├─ ff_main.gd       Flying Fortress：段落判定、按叙事顺序取 14 个预设、相机/震动/手电/留言
    ├─ ff_world.gd      机舱世界：14 段环境参数（天色/舱内亮度/震动/桨速/编队/探照灯/高炮/沙暴/电流/胶片/弹舱/驾驶舱）+ 全代码绘制
    ├─ ff_hud.gd        机舱版 HUD（段落 N/14、段落名、预设名、手电状态）
+   ├─ ds_main.gd       Dark Seas：段落判定、按叙事顺序取 9 个预设、相机/晃动/手电/留言
+   ├─ ds_world.gd      夜海世界：9 段环境参数（月/星/云/四层浪/月光倒影/雨/雾/闪电/静止）+ 帆船/幽灵船/风暴船 + 岸滩礁石，全代码绘制
+   ├─ ds_hud.gd        夜海版 HUD（段落 N/9、段落名、预设名、手电状态）
    ├─ text_store.gd    读 user_text.json（两个游戏共用）
    ├─ audio_engine.gd  myNoise 播放逻辑（A/B 交叉、v³ 音量、预设）
    ├─ scenery.gd       天空/云/远山/地面/水洼/树/草/岩檐
@@ -300,7 +324,8 @@ Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d --
 Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d -- --shot:480 --face:-1 --save:fl_texts.png
 # Black Hole（同样支持 --shot / --face / --lamp / --save / --debug-audio）
 Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d res://blackhole.tscn -- --shot:2600 --face:1 --save:bh.png
-# 菜单截图：-- --save:menu.png（--sel:1 选中第二项）
+# 菜单截图：-- --save:menu.png（--sel:1 选中第二项并自动滚到可见；--scroll:40 直接定滚动位置）
+# Dark Seas 截图：res://darkseas.tscn -- --shot:4320 --wait:3.2 --save:ds.png（--wait 可等闪电）
 ```
 
 ## 注意

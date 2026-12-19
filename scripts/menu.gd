@@ -1,6 +1,7 @@
 extends Control
 ## 开始菜单：黑底纯文字列表，选一个声音世界进去
-## ↑ ↓ / W S 选择，Enter 或 空格 进入，Esc 退出；也可以鼠标点
+## 双击（或双击屏幕 / Enter / 空格）进入；单击后按住上下拖动可以滑动列表（鼠标 / 单指触摸都行）
+## ↑ ↓ / W S 选择，Esc 退出
 
 const ITEMS := [
 	{
@@ -48,73 +49,259 @@ const ITEMS := [
 		"desc": "B-17 机舱里的铝制通道，舷窗外云海、编队、探照灯与高炮火；路分十四段，从熄灯怠速一路走到震耳欲聋",
 		"scene": "res://flying.tscn",
 	},
+	{
+		"title": "Dark Seas · 暗夜之海",
+		"desc": "深夜的海边：月亮、层叠海浪、停泊的帆船、幽灵船与风暴；路分九段，从无风夜海一路走到风暴与死寂",
+		"scene": "res://darkseas.tscn",
+	},
 ]
 
 const ITEM_X := 300.0
 const ITEM_W := 680.0
-const ITEM_H := 44.0
-const ITEM_Y0 := 230.0
-const ITEM_GAP := 45.0
+const ITEM_H := 48.0
+const ITEM_GAP := 50.0
+const LIST_TOP := 228.0
+const LIST_H := 400.0
+const DRAG_THRESH := 8.0
+const TAP_MS := 380
+const TOUCH_GRACE_MS := 900
 
 var sel := 0
+var scroll := 0.0
+var max_scroll := 0.0
 var font: SystemFont
+var list_view: Control
 var _hover := -1
 
+var _pressed := false
+var _drag := false
+var _kind := ""
+var _touch_index := -1
+var _press_pos := Vector2.ZERO
+var _last_pos := Vector2.ZERO
+var _press_scroll := 0.0
+var _last_move_msec := 0
+var _vscroll := 0.0
+var _last_touch_msec := -1000000
+var _last_click_msec := -1000000
+var _last_click_pos := Vector2.ZERO
+var _entered := false
+
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	set_process(false)
-	queue_redraw()
-	# 调试截图：-- --save:menu.png（可选 --sel:1 先切到第二项）
+
+	# 列表区：独立子 Control，负责裁剪，自带裁剪绘制脚本
+	list_view = Control.new()
+	list_view.set_script(load("res://scripts/menu_list.gd"))
+	list_view.position = Vector2(0, LIST_TOP)
+	list_view.size = Vector2(1280, LIST_H)
+	list_view.clip_contents = true
+	list_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(list_view)
+	list_view.font = font
+	list_view.items = ITEMS
+
+	var content_h := float(ITEMS.size() - 1) * ITEM_GAP + ITEM_H
+	max_scroll = maxf(0.0, content_h - LIST_H)
+
+	# 调试截图：-- --save:menu.png（可选 --sel:1、--scroll:40）
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sel:"):
 			sel = clampi(int(a.split(":")[1]), 0, ITEMS.size() - 1)
-			queue_redraw()
+			scroll = clampf(float(sel) * ITEM_GAP, 0.0, max_scroll)
+		if a.begins_with("--scroll:"):
+			scroll = clampf(float(a.split(":")[1]), 0.0, max_scroll)
+	_sync()
+	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--save:"):
 			await get_tree().create_timer(0.6).timeout
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(ProjectSettings.globalize_path("res://" + a.split(":")[1]))
 			get_tree().quit()
 
+func _process(dt: float) -> void:
+	# 松手后的惯性滑动
+	if not _pressed and absf(_vscroll) > 4.0:
+		var before := scroll
+		scroll = clampf(scroll + _vscroll * dt, 0.0, max_scroll)
+		_vscroll *= exp(-dt * 5.5)
+		if scroll <= 0.0 or scroll >= max_scroll:
+			_vscroll = 0.0
+		if not is_equal_approx(before, scroll):
+			_sync()
+
 func _item_rect(i: int) -> Rect2:
-	return Rect2(ITEM_X, ITEM_Y0 + i * ITEM_GAP, ITEM_W, ITEM_H)
+	return Rect2(ITEM_X, LIST_TOP + float(i) * ITEM_GAP - scroll, ITEM_W, ITEM_H)
+
+func _item_at(p: Vector2) -> int:
+	if p.y < LIST_TOP or p.y > LIST_TOP + LIST_H:
+		return -1
+	if p.x < ITEM_X or p.x > ITEM_X + ITEM_W:
+		return -1
+	var rel := p.y - LIST_TOP + scroll
+	if rel < 0.0:
+		return -1
+	var i := int(floor(rel / ITEM_GAP))
+	if i < 0 or i >= ITEMS.size():
+		return -1
+	if rel - float(i) * ITEM_GAP > ITEM_H:
+		return -1
+	return i
+
+func _ensure_visible() -> void:
+	var top := float(sel) * ITEM_GAP
+	var bottom := top + ITEM_H
+	if top < scroll:
+		scroll = top
+	elif bottom > scroll + LIST_H:
+		scroll = bottom - LIST_H
+	scroll = clampf(scroll, 0.0, max_scroll)
+
+func _sync() -> void:
+	list_view.sel = sel
+	list_view.hover = _hover
+	list_view.scroll = scroll
+	list_view.queue_redraw()
+	queue_redraw()
 
 func _go() -> void:
+	if _entered:
+		return
+	_entered = true
 	var s := str(ITEMS[sel]["scene"])
 	if ResourceLoader.exists(s):
 		get_tree().change_scene_to_file(s)
+	else:
+		_entered = false
+
+func _begin(kind: String, pos: Vector2, idx: int) -> void:
+	_pressed = true
+	_drag = false
+	_kind = kind
+	_touch_index = idx
+	_press_pos = pos
+	_last_pos = pos
+	_press_scroll = scroll
+	_vscroll = 0.0
+	_last_move_msec = Time.get_ticks_msec()
+	var hit := _item_at(pos)
+	if hit >= 0:
+		sel = hit
+		_hover = hit
+	_sync()
+
+func _move(pos: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	var dt := maxf(float(now - _last_move_msec) / 1000.0, 0.001)
+	_last_move_msec = now
+	if not _drag and pos.distance_to(_press_pos) > DRAG_THRESH:
+		_drag = true
+		_hover = -1
+	if _drag:
+		var ns := clampf(_press_scroll - (pos.y - _press_pos.y), 0.0, max_scroll)
+		var applied := ns - scroll
+		scroll = ns
+		_vscroll = lerpf(_vscroll, applied / dt, 0.5)
+		_last_pos = pos
+		_sync()
+
+func _end(pos: Vector2) -> void:
+	_pressed = false
+	_touch_index = -1
+	if _drag:
+		_drag = false
+		_kind = ""
+		return
+	_kind = ""
+	var hit := _item_at(pos)
+	if hit >= 0:
+		sel = hit
+		var now := Time.get_ticks_msec()
+		if now - _last_click_msec < TAP_MS and pos.distance_to(_last_click_pos) < 48.0:
+			_last_click_msec = -1000000
+			_vscroll = 0.0
+			_sync()
+			_go()
+			return
+		_last_click_msec = now
+		_last_click_pos = pos
+	_sync()
+
+func _wheel(dy: float) -> void:
+	_vscroll = 0.0
+	scroll = clampf(scroll + dy, 0.0, max_scroll)
+	_sync()
+
+func _touch_recent() -> bool:
+	return Time.get_ticks_msec() - _last_touch_msec < TOUCH_GRACE_MS
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_UP, KEY_W:
 				sel = (sel + ITEMS.size() - 1) % ITEMS.size()
-				queue_redraw()
+				_vscroll = 0.0
+				_ensure_visible()
+				_sync()
 			KEY_DOWN, KEY_S:
 				sel = (sel + 1) % ITEMS.size()
-				queue_redraw()
+				_vscroll = 0.0
+				_ensure_visible()
+				_sync()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				_go()
 			KEY_ESCAPE:
 				get_tree().quit()
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		var h := -1
-		for i in ITEMS.size():
-			if _item_rect(i).has_point(event.position):
-				h = i
-		if h != _hover:
-			_hover = h
-			if h >= 0:
-				sel = h
-			queue_redraw()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for i in ITEMS.size():
-			if _item_rect(i).has_point(event.position):
-				sel = i
-				_go()
-				return
+	elif event is InputEventScreenTouch:
+		_last_touch_msec = Time.get_ticks_msec()
+		if event.pressed:
+			if not _pressed:
+				_begin("touch", event.position, event.index)
+		else:
+			if _pressed and _kind == "touch" and event.index == _touch_index:
+				_end(event.position)
+	elif event is InputEventScreenDrag:
+		_last_touch_msec = Time.get_ticks_msec()
+		if _pressed and _kind == "touch" and event.index == _touch_index:
+			_move(event.position)
+	elif event is InputEventMouseButton:
+		# 触摸屏会再模拟一份鼠标事件，刚触摸过的这段时间直接忽略鼠标，避免一次轻点被当成双击
+		if _touch_recent():
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_wheel(-50.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_wheel(50.0)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_vscroll = 0.0
+				if event.double_click:
+					var hit := _item_at(event.position)
+					if hit >= 0:
+						sel = hit
+						_sync()
+						_go()
+						return
+				if not _pressed:
+					_begin("mouse", event.position, -1)
+			else:
+				if _pressed and _kind == "mouse":
+					_end(event.position)
+	elif event is InputEventMouseMotion:
+		if _touch_recent():
+			return
+		if _pressed and _kind == "mouse":
+			if (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+				_move(event.position)
+		else:
+			var hit := _item_at(event.position)
+			if hit != _hover:
+				_hover = hit
+				if hit >= 0:
+					sel = hit
+				_sync()
 
 func _draw() -> void:
 	# 底色：近黑，微微偏蓝
@@ -130,27 +317,27 @@ func _draw() -> void:
 	# 分割线
 	draw_line(Vector2(400, 222), Vector2(880, 222), Color(0.18, 0.22, 0.28), 1.0)
 
-	# 列表
-	for i in ITEMS.size():
-		var r := _item_rect(i)
-		var act := (i == sel)
-		if act:
-			draw_rect(r, Color(0.075, 0.10, 0.135, 0.95))
-			draw_rect(Rect2(r.position.x, r.position.y, 4, r.size.y), Color(0.42, 0.72, 0.95))
-		# 序号
-		draw_string(font, Vector2(r.position.x + 26, r.position.y + 29), "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
-			Color(0.42, 0.72, 0.95) if act else Color(0.34, 0.40, 0.48))
-		# 标题
-		var tcol := Color(0.94, 0.97, 1.0) if act else Color(0.62, 0.69, 0.78)
-		draw_string(font, Vector2(r.position.x + 66, r.position.y + 21), str(ITEMS[i]["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, tcol)
-		# 说明
-		var dcol := Color(0.56, 0.64, 0.72) if act else Color(0.38, 0.44, 0.52)
-		draw_string(font, Vector2(r.position.x + 66, r.position.y + 38), str(ITEMS[i]["desc"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dcol)
-		# 选中标记
-		if act:
-			draw_string(font, Vector2(r.position.x + r.size.x - 42, r.position.y + 28), "▸", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.42, 0.72, 0.95))
+	# 列表上下渐隐，提示还有更多
+	var top_a := clampf(1.0 - scroll / 20.0, 0.0, 1.0)
+	var bot_a := clampf(1.0 - (max_scroll - scroll) / 20.0, 0.0, 1.0)
+	if top_a < 1.0:
+		draw_rect(Rect2(0, LIST_TOP, 1280, 30), Color(0.024, 0.028, 0.040, 0.55 * top_a))
+	if bot_a < 1.0:
+		draw_rect(Rect2(0, LIST_TOP + LIST_H - 30, 1280, 30), Color(0.024, 0.028, 0.040, 0.55 * bot_a))
+
+	# 右侧滚动条
+	if max_scroll > 0.0:
+		var sx := ITEM_X + ITEM_W + 16.0
+		draw_rect(Rect2(sx, LIST_TOP, 4, LIST_H), Color(0.12, 0.15, 0.19, 0.9))
+		var thumb_h := maxf(40.0, LIST_H * LIST_H / (LIST_H + max_scroll))
+		var thumb_y := LIST_TOP + (scroll / max_scroll) * (LIST_H - thumb_h)
+		draw_rect(Rect2(sx, thumb_y, 4, thumb_h), Color(0.42, 0.72, 0.95, 0.85))
+		var up_a := 0.9 if scroll > 1.0 else 0.25
+		var dn_a := 0.9 if scroll < max_scroll - 1.0 else 0.25
+		draw_string(font, Vector2(sx - 6, LIST_TOP - 8), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.42, 0.72, 0.95, up_a))
+		draw_string(font, Vector2(sx - 6, LIST_TOP + LIST_H + 16), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.42, 0.72, 0.95, dn_a))
 
 	# 底部操作提示
-	var hint := "↑ ↓ 或 W/S 选择     Enter / 空格 进入     Esc 退出     （也可以鼠标点）"
+	var hint := "双击进入    按住上下拖动可滑动列表    ↑ ↓ 或 W/S 选择    Enter / 空格 进入    Esc 退出"
 	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_string(font, Vector2((1280.0 - hw) * 0.5, 676.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.45, 0.52, 0.60))
+	draw_string(font, Vector2((1280.0 - hw) * 0.5, 680.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.45, 0.52, 0.60))
