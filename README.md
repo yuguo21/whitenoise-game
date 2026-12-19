@@ -266,6 +266,9 @@ Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d re
 
 ## 图标（icon/）
 
-- `icon_square.svg`：方形版（满幅背景、直角）；`icon_round.svg`：圆角版（透明圆角，已设为工程图标 `config/icon`，导出 APK 时自动用作应用图标）。
-- 图案：夜空、淡黄色月亮与星星下，一只垂耳小狗蜷在紫色坐垫上睡觉，头顶飘着三枚 Zzz。
-- 预览图见 `screenshots/icon_square_preview.png` / `icon_round_preview.png`（1024×1024）。
+- `icon_square.svg` / `icon_round.svg`：方形版、圆角版 SVG 源图；`icon_square.png` 为方形版 1024×1024 导出。
+- `adaptive_bg.svg` → `adaptive_bg_432.png`：Android 自适应图标**背景层**（432×432 满幅夜空渐变，不做圆角）。
+- `adaptive_fg.svg` → `adaptive_fg_432.png`：自适应图标**前景层**（432×432 透明底，小狗、坐垫、月亮、Zzz 都缩放居中在 66dp 安全圆内）。
+- `icon_192.png`：旧版桌面兜底图标（192×192）。
+- 导出预设 `export_presets.cfg` 已填好三项 `launcher_icons/*`，安装后由华为/安卓桌面自动套蒙版（圆角方形、圆形等）裁形状，不再出现白边或圆角套圆角。
+- 图案：夜空、月亮与星星下，一只垂耳小狗蜷在紫色坐垫上睡觉，头顶飘着三枚 Zzz。

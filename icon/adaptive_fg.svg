@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
+  <defs>
+    <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffeaa8" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#ffe08a" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ffe08a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fur" x1="0.15" y1="0" x2="0.65" y2="1">
+      <stop offset="0" stop-color="#f4c48b"/>
+      <stop offset="1" stop-color="#cd8f56"/>
+    </linearGradient>
+    <linearGradient id="headFur" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#fde3ba"/>
+      <stop offset="1" stop-color="#e9b57d"/>
+    </linearGradient>
+    <linearGradient id="ear" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a86a3d"/>
+      <stop offset="1" stop-color="#7f4d2a"/>
+    </linearGradient>
+    <linearGradient id="cushion" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#585197"/>
+      <stop offset="1" stop-color="#2f2a5f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 自适应图标前景层：432×432 透明底，所有图案缩在中心 66dp 安全圆内（半径 132px） -->
+  <g transform="translate(70.96 60.08) scale(0.56)">
+    <!-- 月亮（相对原 512 画布移到安全区内的 (118,135)） -->
+    <circle cx="118" cy="135" r="72" fill="url(#moonGlow)"/>
+    <circle cx="118" cy="135" r="32" fill="#ffeeb2"/>
+    <circle cx="108" cy="125" r="6" fill="#f3d98a" opacity="0.55"/>
+    <circle cx="129" cy="145" r="4.5" fill="#f3d98a" opacity="0.5"/>
+    <circle cx="114" cy="152" r="3" fill="#f3d98a" opacity="0.5"/>
+
+    <!-- 星星：小圆点 -->
+    <g fill="#e4e8ff">
+      <circle cx="150" cy="80" r="2.5" opacity="0.7"/>
+      <circle cx="214" cy="96" r="3" opacity="0.8"/>
+      <circle cx="262" cy="58" r="2" opacity="0.55"/>
+      <circle cx="332" cy="96" r="2.5" opacity="0.7"/>
+      <circle cx="186" cy="216" r="2" opacity="0.5"/>
+      <circle cx="44" cy="268" r="2.5" opacity="0.7"/>
+      <circle cx="64" cy="320" r="2" opacity="0.55"/>
+      <circle cx="424" cy="262" r="2" opacity="0.6"/>
+      <circle cx="440" cy="316" r="2.5" opacity="0.55"/>
+    </g>
+    <!-- 星星：四角星 -->
+    <g fill="#e6e9ff" opacity="0.9">
+      <path d="M 232 136 L 234.2 143.8 L 242 146 L 234.2 148.2 L 232 156 L 229.8 148.2 L 222 146 L 229.8 143.8 Z"/>
+      <path d="M 434 206 L 435.8 212.2 L 442 214 L 435.8 215.8 L 434 222 L 432.2 215.8 L 426 214 L 432.2 212.2 Z"/>
+      <path d="M 70 232 L 71.8 238.2 L 78 240 L 71.8 241.8 L 70 248 L 68.2 241.8 L 62 240 L 68.2 238.2 Z"/>
+    </g>
+
+    <!-- 坐垫 -->
+    <ellipse cx="256" cy="418" rx="178" ry="42" fill="url(#cushion)"/>
+    <ellipse cx="256" cy="409" rx="160" ry="32" fill="none" stroke="#8f86d6" stroke-opacity="0.35" stroke-width="3"/>
+    <ellipse cx="256" cy="398" rx="140" ry="22" fill="#0c0c22" opacity="0.45"/>
+
+    <!-- 睡着的小狗（面向左） -->
+    <g>
+      <ellipse cx="288" cy="350" rx="128" ry="76" fill="url(#fur)"/>
+      <path d="M 204 302 C 246 276 322 270 372 298" fill="none" stroke="#ffe0b0" stroke-opacity="0.45" stroke-width="11" stroke-linecap="round"/>
+      <ellipse cx="330" cy="322" rx="36" ry="21" fill="#b87843" opacity="0.55" transform="rotate(-14 330 322)"/>
+      <circle cx="268" cy="306" r="13" fill="#b87843" opacity="0.5"/>
+      <ellipse cx="376" cy="366" rx="44" ry="48" fill="#eab27a" opacity="0.55"/>
+
+      <path d="M 396 340 C 442 384 414 436 336 440 C 306 442 286 438 270 430" fill="none" stroke="#c98a52" stroke-width="30" stroke-linecap="round"/>
+      <path d="M 396 340 C 442 384 414 436 336 440" fill="none" stroke="#e9b47b" stroke-width="14" stroke-linecap="round" opacity="0.5"/>
+      <path d="M 326 441 C 302 441 286 438 272 431" fill="none" stroke="#fde3ba" stroke-width="28" stroke-linecap="round"/>
+
+      <ellipse cx="146" cy="416" rx="31" ry="18" fill="#fde3ba" transform="rotate(-6 146 416)"/>
+      <ellipse cx="198" cy="421" rx="29" ry="17" fill="#f3cf9f" transform="rotate(5 198 421)"/>
+      <path d="M 138 410 q -2 8 1 15 M 152 409 q -1 8 1 15" fill="none" stroke="#c9925e" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+      <path d="M 192 414 q -1 8 2 14 M 205 414 q 0 8 3 14" fill="none" stroke="#c9925e" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+
+      <ellipse cx="184" cy="348" rx="70" ry="66" fill="url(#headFur)"/>
+      <path d="M 212 290 C 252 284 270 326 254 376 C 246 400 216 404 208 380 C 199 352 199 314 212 290 Z" fill="url(#ear)"/>
+      <path d="M 221 308 C 244 310 253 338 244 366" fill="none" stroke="#c98f60" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+
+      <ellipse cx="138" cy="380" rx="42" ry="31" fill="#fff1d9"/>
+      <ellipse cx="182" cy="384" rx="15" ry="9" fill="#ff9a86" opacity="0.35"/>
+      <path d="M 100 366 C 100 357 124 356 126 367 C 127 377 113 384 107 379 C 102 375 100 371 100 366 Z" fill="#3a2316"/>
+      <ellipse cx="109" cy="364" rx="4" ry="2.6" fill="#ffffff" opacity="0.35"/>
+      <path d="M 113 380 q 2 8 10 8" fill="none" stroke="#7a4f33" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+      <path d="M 156 342 q 14 15 30 2" fill="none" stroke="#4a2e1c" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M 157 339 l -7 -6 M 186 343 l 7 -5" fill="none" stroke="#4a2e1c" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Zzz -->
+    <g fill="none" stroke="#ffe1a0" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 306 236 h 22 l -22 26 h 24" stroke-width="7" opacity="0.85"/>
+      <path d="M 346 190 h 30 l -30 34 h 32" stroke-width="9" opacity="0.95"/>
+      <path d="M 396 132 h 40 l -40 44 h 42" stroke-width="11"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#191b3b"/>
+      <stop offset="0.55" stop-color="#2a2a5e"/>
+      <stop offset="1" stop-color="#3d3169"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffcf8f" stop-opacity="0.40"/>
+      <stop offset="0.55" stop-color="#ffb877" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#ffb877" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 自适应图标背景层：432×432 满幅夜空渐变（不做圆角，由桌面蒙版裁形状） -->
+  <rect width="432" height="432" fill="url(#sky)"/>
+  <ellipse cx="216" cy="270" rx="240" ry="210" fill="url(#warm)"/>
+
+  <!-- 散布在整幅上的远景星点（切边自然被蒙版裁掉） -->
+  <g fill="#e4e8ff">
+    <circle cx="30" cy="52" r="2" opacity="0.5"/>
+    <circle cx="88" cy="24" r="1.6" opacity="0.45"/>
+    <circle cx="184" cy="40" r="2" opacity="0.5"/>
+    <circle cx="286" cy="26" r="1.8" opacity="0.5"/>
+    <circle cx="352" cy="66" r="2" opacity="0.55"/>
+    <circle cx="404" cy="34" r="1.6" opacity="0.45"/>
+    <circle cx="22" cy="150" r="1.8" opacity="0.45"/>
+    <circle cx="408" cy="140" r="2" opacity="0.5"/>
+    <circle cx="412" cy="228" r="1.6" opacity="0.45"/>
+    <circle cx="24" cy="250" r="2" opacity="0.45"/>
+    <circle cx="64" cy="330" r="1.8" opacity="0.4"/>
+    <circle cx="380" cy="338" r="1.8" opacity="0.4"/>
+    <circle cx="120" cy="390" r="1.6" opacity="0.35"/>
+    <circle cx="300" cy="398" r="1.6" opacity="0.35"/>
+    <circle cx="400" cy="404" r="1.8" opacity="0.35"/>
+    <circle cx="44" cy="410" r="1.6" opacity="0.35"/>
+  </g>
+</svg>
