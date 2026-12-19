@@ -1,4 +1,4 @@
-# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷
+# 白噪音 小游戏 ｜ 雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步
 
 Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即可，先进入**开始菜单**。
 
@@ -6,7 +6,7 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 
 ## 开始菜单（menu.tscn，工程主场景）
 
-- 黑底纯文字列表，七个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）。
+- 黑底纯文字列表，八个世界：`Distant Thunder · 雨天漫步`（`res://main.tscn`）、`Black Hole · 夜路`（`res://blackhole.tscn`）、`Isochronic Tones · 星空`（`res://isochronic.tscn`）、`Buddhist Ceremony · 天上那张嘴`（`res://ceremony.tscn`）、`Fireworks · 夜晚的烟花`（`res://fireworks.tscn`）、`Dark Dungeon · 蓝鲸`（`res://dungeon.tscn`）、`Berber Tent · 月下帐篷`（`res://berber.tscn`）、`Autumn Walk · 秋日漫步`（`res://autumn.tscn`）。
 - `↑ ↓` 或 `W / S` 选择，`Enter` 或 `空格` 进入，`Esc` 退出；也可以直接用鼠标点。
 - 两个游戏里按 `Esc` 都回到菜单。
 
@@ -67,6 +67,25 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 - 世界 x：`START_X=120`、每段 560，`TENT_X=1800` 是帐篷门口：往左是外面沙丘和外帐（1230~1800），往右是帐内（1800~6840）。**走进哪一段，声音就切到那一段的预设**（10 层：Wind Gusts / Flapping / Sleepy Wind / Howling Wind / Snoring / Sleeping / Gas Stove / Boiling / Berber Kitchen / Cooking），并点亮那一段的灯（帐外是立灯，帐内是吊灯）。注：冥想室（第 1 段）和 Zeroed（第 7 段）原站预设值全为 0，是静音。
 - 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）与其他游戏完全相同。
 - 声音：`data/berber.json` + `audio/BERBER/` 的 20 个 ogg（10 图层 × A/B）。
+## Autumn Walk · 秋日漫步（autumn.tscn）
+
+- 画面：深秋霜后的山毛榉枯林小径（全部代码绘制）——冷灰蓝雾气、深色斑驳树干、挂霜的裸枝、枝头锈橙残叶、地面厚落叶与水洼、顶部垂下的黑色前景枯枝剪影（呼应原站封面）；飘叶、枯草、雾带随风摆动。
+- **12 段路按叙事重排**（方案 B，不是页面顺序），段落名 / 预设名 / 场景联动：
+  1 林缘·入林 Meditation Room（全零静音：浓雾、叶子悬停空中，画面几乎定格）
+  2 霜白小径 White（白霜泛光最亮、冷色光柱、斜照光带）
+  3 薄雾林道 Pink（薄雾 + 暖粉光柱）
+  4 深棕叶道 Brown（琥珀暖光、落叶厚、地面偏棕）
+  5 蘑菇坡 Mushroom Picker（小雨 + 水洼涟漪、树根成片发光蘑菇）
+  6 鸦鸣岔口 Autumn Birds（天空 V 字鸟群、枯枝上停着 4 只乌鸦，玩家走近 150 px 内就扑翅飞走）
+  7 歌树 Singing Trees（两棵大树干发暖光、向上扩散的声波弧线、金色光点上升）
+  8 风起林涛 Windy Forest（风力最大：树干摇晃、枝条摆动、落叶横扫）
+  9 无风空地 Zeroed（全零静音：林子中间让出一片空地，浓雾，一切静止）
+  10 细雨疏林 Quiet Winds（细雨落进落叶层 + 水洼涟漪）
+  11 雷雨林 Thunder & Rain（天最暗、雨最大、每 6.5 秒双闪远雷闪电、低垂雨云）
+  12 尽头·孤独 Solitude（雷/雨/风/鸟/鸦/歌树全都回来；右侧林子渐稀、远山与云开天光）
+- 世界 x：`START_X=120`、每段 560，共 12 段到 6840；**走进哪一段，声音就切到那一段的预设**（10 层：Distant Thunder / Wind / Wind+Birds / Footsteps / Forest Tone / Tree / Tree / Crows / Rain / Rustling Leaves）。注：冥想室（第 1 段）和 Zeroed（第 9 段）原站预设值全为 0，是静音；静音段 `calm=1`，风、落叶、涟漪全部停住。
+- 手电筒 + `user_text.json` 照字、底部按钮条（返回开始/手电/定时退出/自动走路）、手机端虚拟摇杆与其他游戏完全相同；空格暂停。
+- 声音：`data/autumn.json`（从 `cfg/autumnWalkSoundscapeGenerator.js` 转出，12 预设）+ `audio/AUTUMN/` 的 20 个 ogg（约 16.7 MB）。
 ## Dark Dungeon · 蓝鲸（dungeon.tscn）
 
 - 画面：幽暗的地牢——洞顶石钟乳剪影、远壁、石板地面、飘着的尘埃微光；**上空有一只半透明的蓝色鲸鱼在游荡**：跟着相机左右缓慢巡游（约 40 秒一个来回）、上下轻微起伏、随游动方向轻微倾斜并翻转朝向、胸鳍缓慢扇动；**每隔 5~10 秒张开一次嘴**（下颚绕铰点转开约 26°，露出暗色口腔和舌头），张嘴时嘴边冒泡泡、头顶喷水孔喷一小股水汽，合上后过一会儿再张。
@@ -183,6 +202,7 @@ game2d/
 ├─ fireworks.tscn      Fireworks 夜晚的烟花
 ├─ dungeon.tscn        Dark Dungeon 蓝鲸
 ├─ berber.tscn         Berber Tent 月下帐篷
+├─ autumn.tscn         Autumn Walk 秋日漫步
 ├─ user_text.json      留言数据（只读）
 ├─ data/thunder.json   从 cfg/thunderNoiseGenerator.js 转出来的配置（图层标签、预设、20 条音频路径）
 ├─ data/blackhole.json 从 cfg/intergalacticSoundscapeGenerator.js 转出来的配置
@@ -192,6 +212,8 @@ game2d/
 ├─ data/dungeon.json   从 cfg/dungeonRPGSoundscapeGenerator.js 转出来的配置
 ├─ audio/DUNGEON/      20 个 ogg
 ├─ data/berber.json    从 cfg/berberTentSoundscapeGenerator.js 转出来的配置（12 预设）
+├─ data/autumn.json    从 cfg/autumnWalkSoundscapeGenerator.js 转出来的配置（12 预设）
+├─ audio/AUTUMN/       20 个 ogg，约 16.7 MB（AUTUMNWALK 原样拷入）
 ├─ audio/BERBER/       20 个 ogg
 ├─ audio/FIREWORKS/    20 个 ogg
 ├─ audio/BUDDHIST/     20 个 ogg
@@ -221,6 +243,9 @@ game2d/
    ├─ br_main.gd       Berber Tent：段落判定、按叙事顺序取预设、相机/手电/留言
    ├─ br_world.gd      沙漠夜空（大月亮/星空/骆驼商队剪影）+ 外帐/帐内 + 12 段炉火睡铺茶厨
    ├─ br_hud.gd        帐篷版 HUD（段落 N/12、预设名、手电状态）
+   ├─ aw_main.gd       Autumn Walk：段落判定、按叙事顺序取 12 个预设、相机/手电/留言
+   ├─ aw_world.gd      秋林：12 段环境参数（风/雨/鸟/鸦/歌树/蘑菇/霜/远雷/雾/静止）+ 全代码绘制
+   ├─ aw_hud.gd        秋日版 HUD（段落 N/12、段落名、预设名、手电状态）
    ├─ text_store.gd    读 user_text.json（两个游戏共用）
    ├─ audio_engine.gd  myNoise 播放逻辑（A/B 交叉、v³ 音量、预设）
    ├─ scenery.gd       天空/云/远山/地面/水洼/树/草/岩檐

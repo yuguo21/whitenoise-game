@@ -38,13 +38,18 @@ const ITEMS := [
 		"desc": "撒哈拉夜晚的柏柏尔帐篷：大月亮、骆驼商队剪影挂在星空上；路分十二段，从帐外走进睡铺、炉茶与厨房",
 		"scene": "res://berber.tscn",
 	},
+	{
+		"title": "Autumn Walk · 秋日漫步",
+		"desc": "深秋霜后的枯林小径：残叶、乌鸦、会唱歌的树，走到尽头雷雨散开；路分十二段，一段一景一声音",
+		"scene": "res://autumn.tscn",
+	},
 ]
 
 const ITEM_X := 300.0
 const ITEM_W := 680.0
-const ITEM_H := 52.0
-const ITEM_Y0 := 242.0
-const ITEM_GAP := 57.0
+const ITEM_H := 50.0
+const ITEM_Y0 := 232.0
+const ITEM_GAP := 52.0
 
 var sel := 0
 var font: SystemFont
