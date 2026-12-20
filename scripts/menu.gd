@@ -2,6 +2,9 @@ extends Control
 ## 开始菜单：黑底纯文字列表，选一个声音世界进去
 ## 双击（或双击屏幕 / Enter / 空格）进入；单击后按住上下拖动可以滑动列表（鼠标 / 单指触摸都行）
 ## ↑ ↓ / W S 选择，Esc 退出
+## 轻量版 APK：未内置音频的场景在进入前先自动下载该场景的音频包（显示进度遮罩，可取消/重试）
+
+const AudioStore := preload("res://scripts/audio_store.gd")
 
 const ITEMS := [
 	{
@@ -91,6 +94,11 @@ var _last_click_msec := -1000000
 var _last_click_pos := Vector2.ZERO
 var _entered := false
 
+var overlay: Control
+var dl: Node
+var _dl_token := 0
+var _dl_selected := false
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	font = SystemFont.new()
@@ -113,6 +121,23 @@ func _ready() -> void:
 			items.append_array(fj)
 	list_view.items = items
 
+	# 下载遮罩（盖在列表之上）
+	overlay = Control.new()
+	overlay.set_script(load("res://scripts/download_overlay.gd"))
+	overlay.position = Vector2.ZERO
+	overlay.size = Vector2(1280, 720)
+	overlay.visible = false
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	overlay.font = font
+
+	# 外部音频下载器
+	dl = Node.new()
+	dl.set_script(load("res://scripts/audio_downloader.gd"))
+	add_child(dl)
+	dl.progress.connect(_on_dl_progress)
+	dl.finished.connect(_on_dl_finished)
+
 	var content_h := float(items.size() - 1) * ITEM_GAP + ITEM_H
 	max_scroll = maxf(0.0, content_h - LIST_H)
 
@@ -124,9 +149,14 @@ func _ready() -> void:
 		if a.begins_with("--scroll:"):
 			scroll = clampf(float(a.split(":")[1]), 0.0, max_scroll)
 	_sync()
+	_debug_auto()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--save:"):
-			await get_tree().create_timer(0.6).timeout
+			var shot_wait := 0.6
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--wait:"):
+					shot_wait = float(b.split(":")[1])
+			await get_tree().create_timer(shot_wait).timeout
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(ProjectSettings.globalize_path("res://" + a.split(":")[1]))
 			get_tree().quit()
@@ -177,14 +207,111 @@ func _sync() -> void:
 	queue_redraw()
 
 func _go() -> void:
+	if _entered or _dl_selected:
+		return
+	var s := str(items[sel]["scene"])
+	if ResourceLoader.exists(s):
+		var dir := AudioStore.dir_for_scene(s)
+		if "--debug-dl" in OS.get_cmdline_user_args():
+			print("[dl] go scene=%s dir=%s ready=%s bundled=%s" % [s, dir, str(AudioStore.is_ready(dir)), str(AudioStore.is_bundled(dir))])
+		if dir != "" and not AudioStore.is_ready(dir):
+			_start_download(dir)
+		else:
+			_enter_scene(s)
+	else:
+		_entered = false
+
+func _enter_scene(s: String) -> void:
 	if _entered:
 		return
 	_entered = true
-	var s := str(items[sel]["scene"])
-	if ResourceLoader.exists(s):
-		get_tree().change_scene_to_file(s)
+	_dl_selected = false
+	overlay.hide_overlay()
+	get_tree().change_scene_to_file(s)
+
+func _start_download(dir: String) -> void:
+	_dl_token += 1
+	_dl_selected = true
+	overlay.show_download(str(items[sel]["title"]), dir)
+	dl.start(dir)
+
+func _cancel_download() -> void:
+	_dl_token += 1
+	_dl_selected = false
+	dl.cancel()
+	overlay.hide_overlay()
+
+func _retry_download() -> void:
+	if not _dl_selected:
+		return
+	_dl_token += 1
+	var dir: String = str(overlay.dir_name)
+	overlay.show_download(str(items[sel]["title"]), dir)
+	dl.start(dir)
+
+func _on_dl_progress(done_b: int, total_b: int, done_f: int, total_f: int) -> void:
+	if not _dl_selected:
+		return
+	overlay.set_progress(done_b, total_b, done_f, total_f)
+
+func _on_dl_finished(ok: bool, msg: String) -> void:
+	if not _dl_selected:
+		return
+	if "--debug-dl" in OS.get_cmdline_user_args():
+		print("[dl] finished dir=%s ok=%s msg=%s files=%d/%d bytes=%d/%d" % [str(overlay.dir_name), str(ok), msg, overlay.files_done, overlay.files_total, overlay.done_bytes, overlay.total_bytes])
+	if ok:
+		overlay.set_done()
+		var token := _dl_token
+		await get_tree().create_timer(0.35).timeout
+		if token != _dl_token or not _dl_selected:
+			return
+		var s := str(items[sel]["scene"])
+		if "--debug-dl" in OS.get_cmdline_user_args():
+			print("[dl] enter scene ", s)
+		if ResourceLoader.exists(s):
+			_enter_scene(s)
 	else:
-		_entered = false
+		overlay.set_error(msg)
+
+func _overlay_input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			_cancel_download()
+			return true
+		if (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE) and overlay.state == "error":
+			_retry_download()
+			return true
+		return false
+	var pos := Vector2.ZERO
+	var pressed := false
+	if event is InputEventScreenTouch and event.pressed:
+		pos = event.position
+		pressed = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _mouse_from_touch():
+			return false
+		pos = event.position
+		pressed = true
+	if not pressed:
+		return false
+	var hit: String = str(overlay.hit(pos))
+	if hit == "cancel":
+		_cancel_download()
+		return true
+	if hit == "retry":
+		_retry_download()
+		return true
+	return false
+
+func _debug_auto():
+	# 调试：--go:<序号> 自动打开第 N 项；--batch:<毫秒> 每隔一段时间截图/退出不在此处理
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--go:"):
+			sel = clampi(int(a.split(":")[1]), 0, items.size() - 1)
+			scroll = clampf(float(sel) * ITEM_GAP, 0.0, max_scroll)
+			_sync()
+			await get_tree().create_timer(0.4).timeout
+			_go()
 
 func _begin(kind: String, pos: Vector2, idx: int) -> void:
 	_pressed = true
@@ -250,6 +377,10 @@ func _mouse_from_touch() -> bool:
 	return DisplayServer.is_touchscreen_available()
 
 func _input(event: InputEvent) -> void:
+	# 下载遮罩显示时，输入都交给遮罩处理，菜单本身不响应
+	if overlay != null and overlay.visible:
+		_overlay_input(event)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_UP, KEY_W:

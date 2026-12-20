@@ -4,6 +4,7 @@ extends Node
 ## 2) 图层音量 = 滑块值³ × 主音量（与原站 volume^3 一致）
 ## 3) 预设就是 10 个滑块的整组取值，切换时平滑过渡
 
+const AudioStore := preload("res://scripts/audio_store.gd")
 const LAYER_COUNT := 10
 const CROSS_START := 1.0   # 剩 1 秒开始交叠
 const CROSS_STOP := 1.2    # 旧的再跑 1.2 秒停掉
@@ -52,9 +53,9 @@ func load_cfg(parsed) -> bool:
 		for k in ["a", "b"]:
 			var p := AudioStreamPlayer.new()
 			var stream_path: String = (a_list if k == "a" else b_list)[i]
-			var st = load(stream_path)
+			# 内置音频走资源系统；轻量版 APK 里被移出的音频从 user://audio_ext/ 读取
+			var st = AudioStore.load_stream(stream_path)
 			if st == null:
-				push_error("音频加载失败：" + stream_path)
 				return false
 			st.loop = false
 			p.stream = st

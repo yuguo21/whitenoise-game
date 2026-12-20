@@ -1,9 +1,12 @@
 extends Control
-## 底部功能按钮条（两个游戏共用）：退出 / 打开手电 / 定时退出 / 自动走路
+## 底部功能按钮条（两个游戏共用）：退出 / 打开手电 / 定时退出 / 自动走路 / 调音
 ## 按键只认鼠标点击（focus_mode 关掉），不会抢走 空格 暂停、方向键 走路
+## 同时负责「切到下一个场景」：摇杆下指 1.5 秒触发；轻量版 APK 里下一个场景音频没下载时先弹下载进度框
 
 signal lamp_toggled(on: bool)
 signal auto_toggled(on: bool)
+
+const AudioStore := preload("res://scripts/audio_store.gd")
 
 const TIMER_STEPS := [0, 5, 15, 30, 60]   # 分钟；0 = 关
 const BTN_H := 34.0
@@ -18,6 +21,11 @@ var btn_timer: Button
 var btn_auto: Button
 var btn_tune: Button
 var tune_panel: Control
+var dl_overlay: Control
+var dl: Node
+var _dl_target := ""
+var _dl_selected := false
+var _dl_token := 0
 
 var lamp_on := true
 var auto_on := false
@@ -64,6 +72,20 @@ func _ready() -> void:
 	add_child(tune_panel)
 	_refresh_tune()
 
+	# 切场景时的音频下载遮罩 + 下载器（轻量版 APK 用；完整版音频都在包里，不会弹）
+	dl_overlay = Control.new()
+	dl_overlay.set_script(load("res://scripts/download_overlay.gd"))
+	dl_overlay.size = size
+	dl_overlay.visible = false
+	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(dl_overlay)
+	dl_overlay.font = font
+	dl = Node.new()
+	dl.set_script(load("res://scripts/audio_downloader.gd"))
+	add_child(dl)
+	dl.progress.connect(_on_dl_progress)
+	dl.finished.connect(_on_dl_finished)
+
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()
 	b.text = txt
@@ -101,6 +123,8 @@ func _process(dt: float) -> void:
 		tune_panel.size = size
 		# 面板放右上角：右边距 20，上边距 20
 		tune_panel.place(Vector2(size.x - 20.0, 20.0 + tune_panel.panel_size().y))
+	if dl_overlay != null:
+		dl_overlay.size = size
 
 	# 定时退出倒计时
 	if timer_idx > 0:
@@ -117,6 +141,96 @@ func _process(dt: float) -> void:
 ## 返回开始场景（开始菜单 menu.tscn）
 func _on_back() -> void:
 	get_tree().change_scene_to_file("res://menu.tscn")
+
+## 切换场景入口：音频已就绪直接切；轻量版 APK 里未下载的外部音频先弹进度框下载，完成后再切
+func go_scene(path: String) -> void:
+	if _dl_selected or path == "" or not ResourceLoader.exists(path):
+		return
+	var dir := AudioStore.dir_for_scene(path)
+	if dir != "" and not AudioStore.is_ready(dir):
+		_start_download_for(path, dir)
+		return
+	get_tree().change_scene_to_file(path)
+
+func _start_download_for(path: String, dir: String) -> void:
+	_dl_token += 1
+	_dl_selected = true
+	_dl_target = path
+	dl_overlay.visible = true
+	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	dl_overlay.show_download("下一个场景", dir)
+	dl.start(dir)
+
+func _cancel_download() -> void:
+	_dl_token += 1
+	_dl_selected = false
+	_dl_target = ""
+	dl.cancel()
+	dl_overlay.hide_overlay()
+	dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _retry_download() -> void:
+	if not _dl_selected or _dl_target == "":
+		return
+	_dl_token += 1
+	var dir: String = str(dl_overlay.dir_name)
+	dl_overlay.show_download("下一个场景", dir)
+	dl.start(dir)
+
+func _on_dl_progress(done_b: int, total_b: int, done_f: int, total_f: int) -> void:
+	if not _dl_selected:
+		return
+	dl_overlay.set_progress(done_b, total_b, done_f, total_f)
+
+func _on_dl_finished(ok: bool, msg: String) -> void:
+	if not _dl_selected:
+		return
+	if "--debug-dl" in OS.get_cmdline_user_args():
+		print("[dl] scene finished ok=%s msg=%s files=%d/%d bytes=%d/%d" % [str(ok), msg, int(dl_overlay.files_done), int(dl_overlay.files_total), int(dl_overlay.done_bytes), int(dl_overlay.total_bytes)])
+	if ok:
+		dl_overlay.set_done()
+		var token := _dl_token
+		var target := _dl_target
+		await get_tree().create_timer(0.35).timeout
+		if token != _dl_token or not _dl_selected:
+			return
+		_dl_selected = false
+		_dl_target = ""
+		if target != "" and ResourceLoader.exists(target):
+			get_tree().change_scene_to_file(target)
+	else:
+		dl_overlay.set_error(msg)
+
+func _input(event: InputEvent) -> void:
+	if dl_overlay == null or not dl_overlay.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			_cancel_download()
+			get_viewport().set_input_as_handled()
+		elif (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE) and dl_overlay.state == "error":
+			_retry_download()
+			get_viewport().set_input_as_handled()
+		return
+	var pos := Vector2.ZERO
+	var pressed := false
+	if event is InputEventScreenTouch and event.pressed:
+		pos = event.position
+		pressed = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if DisplayServer.is_touchscreen_available():
+			return
+		pos = event.position
+		pressed = true
+	if not pressed:
+		return
+	var hit: String = str(dl_overlay.hit(pos))
+	if hit == "cancel":
+		_cancel_download()
+		get_viewport().set_input_as_handled()
+	elif hit == "retry":
+		_retry_download()
+		get_viewport().set_input_as_handled()
 
 func _on_lamp() -> void:
 	lamp_on = not lamp_on
@@ -146,8 +260,10 @@ func _refresh_tune() -> void:
 	btn_tune.text = "调音：开" if on else "调音：关"
 	btn_tune.add_theme_color_override("font_color", Color(0.92, 0.88, 0.60) if on else Color(0.62, 0.68, 0.76))
 
-## 给 touch_pad 用：触点落在调音面板上时不触发摇杆
+## 给 touch_pad 用：触点落在调音面板上、或下载遮罩显示时不触发摇杆
 func blocks_touch(pos: Vector2) -> bool:
+	if _dl_selected or (dl_overlay != null and dl_overlay.visible):
+		return true
 	return tune_panel != null and tune_panel.visible and tune_panel.contains_point(pos)
 
 # ---------- 调试：--press:auto / lamp / timer（等同于用鼠标点一下按钮） ----------
