@@ -19,9 +19,9 @@ var auto_dir := 1.0
 
 func _process(dt: float) -> void:
 	var dir := 0.0
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+	if not LlmService.typing and (Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)):
 		dir -= 1.0
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+	if not LlmService.typing and (Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)):
 		dir += 1.0
 	# 手机端按钮按住也算按方向键
 	if absf(touch_dir) > 0.01:

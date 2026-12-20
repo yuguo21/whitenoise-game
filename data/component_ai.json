@@ -1,0 +1,17 @@
+{
+  "components": {
+    "ai_danmaku": {
+      "name": "AI 弹幕组件",
+      "file": "mobilellm-125m-q4_k_m.gguf",
+      "bytes": 93912288,
+      "size_text": "约 90 MB",
+      "urls": [
+        "https://hf-mirror.com/mradermacher/MobileLLM-125M-HF-GGUF/resolve/main/MobileLLM-125M-HF.Q4_K_M.gguf",
+        "https://gh-proxy.org/https://raw.githubusercontent.com/yuguo21/whitenoise-game/main/models/mobilellm-125m-q4_k_m.gguf",
+        "https://cdn.jsdelivr.net/gh/yuguo21/whitenoise-game@main/models/mobilellm-125m-q4_k_m.gguf",
+        "https://raw.githubusercontent.com/yuguo21/whitenoise-game/main/models/mobilellm-125m-q4_k_m.gguf",
+        "https://github.com/yuguo21/whitenoise-game/raw/main/models/mobilellm-125m-q4_k_m.gguf"
+      ]
+    }
+  }
+}

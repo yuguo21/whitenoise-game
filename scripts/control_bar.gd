@@ -20,9 +20,12 @@ var btn_lamp: Button
 var btn_timer: Button
 var btn_auto: Button
 var btn_tune: Button
+var btn_ai: Button
+var chat: Control
 var tune_panel: Control
 var dl_overlay: Control
 var dl: Node
+var _dl_mode := "audio"      # audio / component
 var _dl_target := ""
 var _dl_selected := false
 var _dl_token := 0
@@ -59,11 +62,19 @@ func _ready() -> void:
 	btn_auto.pressed.connect(_on_auto)
 	btn_tune = _make_btn("调音：开")
 	btn_tune.pressed.connect(_on_tune)
-	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune]:
+	btn_ai = _make_btn("AI弹幕：下载")
+	btn_ai.pressed.connect(_on_ai_pressed)
+	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune, btn_ai]:
 		box.add_child(b)
 	_refresh_lamp()
 	_refresh_auto()
 	_refresh_timer()
+
+	# 弹幕互动层（玩家发弹幕、MobileLLM-125M 回复）：放在调音面板之前，弹幕从面板下方飘过
+	chat = Control.new()
+	chat.set_script(load("res://scripts/npc_chat.gd"))
+	chat.size = size
+	add_child(chat)
 
 	# 公共调音面板（音频一 ~ 音频十）：默认展开，点「调音」按钮收起/展开
 	tune_panel = Control.new()
@@ -85,6 +96,12 @@ func _ready() -> void:
 	add_child(dl)
 	dl.progress.connect(_on_dl_progress)
 	dl.finished.connect(_on_dl_finished)
+
+	# AI 弹幕组件：按需下载 / 开关状态
+	LlmService.component_changed.connect(_on_component_changed)
+	LlmService.component_progress.connect(_on_component_progress)
+	LlmService.component_finished.connect(_on_component_finished)
+	_refresh_ai()
 
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()
@@ -125,6 +142,8 @@ func _process(dt: float) -> void:
 		tune_panel.place(Vector2(size.x - 20.0, 20.0 + tune_panel.panel_size().y))
 	if dl_overlay != null:
 		dl_overlay.size = size
+	if chat != null:
+		chat.size = size
 
 	# 定时退出倒计时
 	if timer_idx > 0:
@@ -154,6 +173,7 @@ func go_scene(path: String) -> void:
 
 func _start_download_for(path: String, dir: String) -> void:
 	_dl_token += 1
+	_dl_mode = "audio"
 	_dl_selected = true
 	_dl_target = path
 	dl_overlay.visible = true
@@ -163,6 +183,13 @@ func _start_download_for(path: String, dir: String) -> void:
 
 func _cancel_download() -> void:
 	_dl_token += 1
+	if _dl_mode == "component":
+		LlmService.cancel_component_download()
+		dl_overlay.hide_overlay()
+		dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dl_mode = "audio"
+		_refresh_ai()
+		return
 	_dl_selected = false
 	_dl_target = ""
 	dl.cancel()
@@ -170,12 +197,94 @@ func _cancel_download() -> void:
 	dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _retry_download() -> void:
+	if _dl_mode == "component":
+		_start_component_download()
+		return
 	if not _dl_selected or _dl_target == "":
 		return
 	_dl_token += 1
 	var dir: String = str(dl_overlay.dir_name)
 	dl_overlay.show_download("下一个场景", dir)
 	dl.start(dir)
+
+# ---------- AI 弹幕组件：按钮 / 按需下载 / 开关 ----------
+
+func _refresh_ai() -> void:
+	if btn_ai == null:
+		return
+	if LlmService.is_component_ready():
+		var on: bool = chat != null and chat.visible
+		btn_ai.text = "AI弹幕：开" if on else "AI弹幕：关"
+		btn_ai.add_theme_color_override("font_color", Color(0.60, 0.86, 1.0) if on else Color(0.62, 0.68, 0.76))
+	elif LlmService.is_component_downloading():
+		btn_ai.text = "AI弹幕：下载中"
+		btn_ai.add_theme_color_override("font_color", Color(1.0, 0.78, 0.50))
+	else:
+		btn_ai.text = "AI弹幕：下载"
+		btn_ai.add_theme_color_override("font_color", Color(0.68, 0.82, 0.96))
+
+func _on_ai_pressed() -> void:
+	if LlmService.is_component_ready():
+		if chat != null:
+			chat.set_enabled(not chat.is_enabled())
+		_refresh_ai()
+		return
+	_dl_mode = "component"
+	_dl_selected = false
+	_dl_target = ""
+	dl_overlay.visible = true
+	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	if LlmService.is_component_downloading():
+		dl_overlay.show_component_download(LlmService.component_size_text())
+		dl_overlay.set_progress(0, LlmService.component_size(), 0, 1)
+	else:
+		dl_overlay.show_component_confirm(LlmService.component_size_text())
+
+func _start_component_download() -> void:
+	_dl_token += 1
+	_dl_mode = "component"
+	_dl_selected = false
+	_dl_target = ""
+	dl_overlay.visible = true
+	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	dl_overlay.show_component_download(LlmService.component_size_text())
+	dl_overlay.set_progress(0, LlmService.component_size(), 0, 1)
+	LlmService.start_component_download()
+	_refresh_ai()
+
+func _on_component_changed() -> void:
+	if chat != null:
+		chat.set_enabled(LlmService.is_component_ready())
+	_refresh_ai()
+
+func _on_component_progress(done_b: int, total_b: int) -> void:
+	if _dl_mode != "component" or dl_overlay == null or not dl_overlay.visible:
+		return
+	if dl_overlay.state != "downloading":
+		return
+	var done_f := 1 if total_b > 0 and done_b >= total_b else 0
+	dl_overlay.set_progress(done_b, total_b, done_f, 1)
+
+func _on_component_finished(ok: bool, msg: String) -> void:
+	if _dl_mode != "component":
+		return
+	if ok:
+		dl_overlay.set_done()
+		_refresh_ai()
+		var token := _dl_token
+		await get_tree().create_timer(0.45).timeout
+		if token != _dl_token or not is_inside_tree():
+			return
+		dl_overlay.hide_overlay()
+		dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dl_mode = "audio"
+		if chat != null:
+			chat.set_enabled(true)
+		_refresh_ai()
+	else:
+		if dl_overlay.visible:
+			dl_overlay.set_error(msg)
+		_refresh_ai()
 
 func _on_dl_progress(done_b: int, total_b: int, done_f: int, total_f: int) -> void:
 	if not _dl_selected:
@@ -228,6 +337,9 @@ func _input(event: InputEvent) -> void:
 	if hit == "cancel":
 		_cancel_download()
 		get_viewport().set_input_as_handled()
+	elif hit == "download":
+		_start_component_download()
+		get_viewport().set_input_as_handled()
 	elif hit == "retry":
 		_retry_download()
 		get_viewport().set_input_as_handled()
@@ -260,9 +372,13 @@ func _refresh_tune() -> void:
 	btn_tune.text = "调音：开" if on else "调音：关"
 	btn_tune.add_theme_color_override("font_color", Color(0.92, 0.88, 0.60) if on else Color(0.62, 0.68, 0.76))
 
-## 给 touch_pad 用：触点落在调音面板上、或下载遮罩显示时不触发摇杆
+## 给 touch_pad 用：触点落在调音面板/弹幕输入框上、正在打字、或下载遮罩显示时不触发摇杆
 func blocks_touch(pos: Vector2) -> bool:
+	if LlmService.typing:
+		return true
 	if _dl_selected or (dl_overlay != null and dl_overlay.visible):
+		return true
+	if chat != null and chat.has_method("blocks") and bool(chat.blocks(pos)):
 		return true
 	return tune_panel != null and tune_panel.visible and tune_panel.contains_point(pos)
 
@@ -274,6 +390,7 @@ func debug_press(which: String) -> void:
 		"auto": _on_auto()
 		"timer": _on_timer()
 		"tune": _on_tune()
+		"ai": _on_ai_pressed()
 		"back": _on_back()
 
 # ---------- 外部同步（快捷键改了状态时调用） ----------

@@ -221,6 +221,8 @@ func _weather_at(x: float) -> float:
 	return smoothstep(600.0, 2400.0, x)
 
 func _input(event: InputEvent) -> void:
+	if LlmService.typing:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F:
 			lamp_on = not lamp_on
@@ -302,7 +304,7 @@ func _process(dt: float) -> void:
 	hud.update_state(rain, wind, "%s · %s" % [state_name, "播放中" if noise.playing else "已暂停"], lamp_on, visible_count, messages.size(), load_error)
 
 	# 空格暂停
-	if Input.is_key_pressed(KEY_SPACE):
+	if Input.is_key_pressed(KEY_SPACE) and not LlmService.typing:
 		if not space_locked:
 			space_locked = true
 			noise.toggle()

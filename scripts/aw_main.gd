@@ -179,6 +179,8 @@ func _on_bar_auto(on: bool) -> void:
 		player.auto_dir = player.facing
 
 func _input(event: InputEvent) -> void:
+	if LlmService.typing:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F:
 			lamp_on = not lamp_on
@@ -259,7 +261,7 @@ func _process(dt: float) -> void:
 		noise.playing, lamp_on, visible_count, messages.size(), load_error)
 
 	# 空格暂停
-	if Input.is_key_pressed(KEY_SPACE):
+	if Input.is_key_pressed(KEY_SPACE) and not LlmService.typing:
 		if not space_locked:
 			space_locked = true
 			noise.toggle()
