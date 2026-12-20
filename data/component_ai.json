@@ -8,7 +8,7 @@
       "urls": [
         "https://hf-mirror.com/mradermacher/MobileLLM-125M-HF-GGUF/resolve/main/MobileLLM-125M-HF.Q4_K_M.gguf",
         "https://gh-proxy.org/https://raw.githubusercontent.com/yuguo21/whitenoise-game/main/models/mobilellm-125m-q4_k_m.gguf",
-        "https://cdn.jsdelivr.net/gh/yuguo21/whitenoise-game@main/models/mobilellm-125m-q4_k_m.gguf",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/yuguo21/whitenoise-game/main/models/mobilellm-125m-q4_k_m.gguf",
         "https://raw.githubusercontent.com/yuguo21/whitenoise-game/main/models/mobilellm-125m-q4_k_m.gguf",
         "https://github.com/yuguo21/whitenoise-game/raw/main/models/mobilellm-125m-q4_k_m.gguf"
       ]
