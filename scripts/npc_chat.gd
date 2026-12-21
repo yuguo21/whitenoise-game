@@ -1,8 +1,11 @@
 extends Control
 ## 弹幕互动模块：玩家在底部输入弹幕，本地组件模型（Qwen3-0.6B，LlmService）生成回复并以弹幕飘出
 ## 挂在公共 control_bar.gd 上，125 个场景自动生效；弹幕层不挡触摸，输入框区域让给键盘/按钮
-## 统一要求模型只说英文：中文弹幕先经有道词典翻译成英文再喂给模型；
-## 回复必须通过纯英文校验，不合格或翻译失败时用预置英文话术兜底
+## 两种模型走两条路：
+##   - prompt_format = "qwen3"（能读中文的对话模型）：中文弹幕直连模型，不翻译，
+##     回复语言跟随玩家（说中文就回中文），不用英文校验，兜底话术也用中文
+##   - 其它（如旧的 MobileLLM 基座模型）：保留原英文链路，中文先经有道翻译，
+##     回复必须通过纯英文校验，不合格用英文话术兜底
 
 const MenuScript := preload("res://scripts/menu.gd")
 const NW_INDEX := "res://data/nw_index.json"
@@ -67,6 +70,49 @@ const FALLBACKS_EN := {
 		"I am listening. Say a little more if you like.",
 		"Step by step, the noise inside grows quieter.",
 		"May this quiet sound treat you gently tonight.",
+	],
+}
+
+## 中文兜底话术：仅"能读中文"的模型（prompt_format=qwen3）+ 玩家说中文时使用
+const FALLBACKS_ZH := {
+	"tired": [
+		"走了这么远，慢一点呼吸，歇一会儿吧。",
+		"让声音托着你，今天可以放松一点。",
+	],
+	"sleep": [
+		"让这点声音轻轻摇着你，好好睡一觉。",
+		"闭上眼睛，让念头慢慢飘走。",
+	],
+	"comfort": [
+		"我就在这儿陪着你，不用急。",
+		"这样难受也没关系，对自己温柔一点。",
+	],
+	"hello": [
+		"你好呀，欢迎来到这个安静的世界。",
+		"在的，我陪你听一会儿，好吗？",
+	],
+	"thanks": [
+		"不用谢，能陪着你就好。",
+		"不客气，你愿意来我就很高兴。",
+	],
+	"pretty": [
+		"这里确实很美，再多待一会儿吧。",
+		"你发现了它最好看的一面，记住这一刻。",
+	],
+	"encourage": [
+		"继续走吧，你比自己以为的更强。",
+		"一步一步来，你已经做得很好了。",
+	],
+	"sound": [
+		"把音量调到你觉得最舒服的位置。",
+		"每条路的声音都不太一样，慢慢听。",
+	],
+	"generic": [
+		"慢慢走，声音会一直陪着你。",
+		"夜里的风很轻，让心在这儿歇一歇。",
+		"我在听，想说什么都可以。",
+		"一步一步，心里的噪音会安静下来。",
+		"愿这点声音今晚对你温柔一点。",
 	],
 }
 
@@ -333,7 +379,15 @@ func _send_text(text: String) -> void:
 	if _translate_req != null:
 		_translate_req.cancel_request()
 	_tr_text = ""
-	# 英文直接进模型（先把中文标点转成英文标点）；含汉字则先经有道翻译
+	# 能读中文的模型（Qwen3）：不翻译，原文直连模型，回复语言跟随玩家
+	if _multilingual():
+		var raw := _clean_input(text)
+		if raw == "":
+			_set_status("")
+			return
+		_start_generation(raw, text)
+		return
+	# 旧的英文模型：英文直接进模型（先把中文标点转成英文标点）；含汉字则先经有道翻译
 	var cleaned_input := _normalize_punct(text)
 	if not _has_chinese(cleaned_input):
 		_start_generation(_to_ascii_english(text), text)
@@ -350,16 +404,16 @@ func _send_text(text: String) -> void:
 		LlmService._log("有道翻译请求发起失败(%d)" % err)
 		_translate_failed()
 
-func _start_generation(english_text: String, original_text: String) -> void:
+func _start_generation(model_input: String, original_text: String) -> void:
 	_user_text = original_text
-	_model_text = english_text
+	_model_text = model_input
 	_ai_active = true
 	_ai_elapsed = 0.0
 	_ai_buf = ""
 	_set_status("AI 正在想…", 30.0)
-	var prompt := _build_prompt(english_text)
+	var prompt := _build_prompt(model_input)
 	if "--debug-llm" in OS.get_cmdline_user_args():
-		print("[chat] 发送给模型：%s" % english_text)
+		print("[chat] 发送给模型：%s" % model_input)
 	var ok := LlmService.start(prompt, MAX_TOKENS, 0.6, 0.9, 40, 1.1)
 	# start 失败时 LlmService 已同步发出 failed 信号并走过 _on_failed 兜底，这里不要重复弹幕
 	if not ok and _ai_active:
@@ -473,12 +527,39 @@ func _translate_failed() -> void:
 	else:
 		_start_generation(_to_ascii_english(t), t)
 
-func _build_prompt(english_text: String) -> String:
+func _build_prompt(user_text: String) -> String:
 	var short_title := _scene_title().split("·")[0].strip_edges()
-	# 场景标题多为中文，直接省略，避免中文提示词诱导模型说中文
+	# Qwen3 能读中文：不做翻译，场景标题、玩家原话都原样喂进去
+	if _multilingual():
+		if short_title == "":
+			short_title = "白噪音"
+		# 0.6B 小模型的回复语言主要跟着 system 提示词的语言走，不跟着玩家输入走：
+		# 英文 system + 中文提问 会回英文，所以按输入语种切换 system，语言才对得上
+		var sys_prompt := ""
+		var user_part := ""
+		if _has_chinese(user_text):
+			sys_prompt = (
+				"你是白噪音小游戏里的向导，陪着玩家散步。"
+				+ "用中文回一句话，最多 20 个字，温暖具体，别复述玩家原话，别加引号，别自称名字，别用表情符号。"
+			)
+			user_part = "场景：" + short_title + "\n玩家：" + user_text
+		else:
+			sys_prompt = (
+				"You are a gentle guide in a white noise game, walking with the player. "
+				+ "Reply with one short warm English sentence, at most 14 words. "
+				+ "No quotes, no name, no emoji. Do not repeat the player's words."
+			)
+			user_part = "Scene: " + short_title + "\nPlayer: " + user_text
+		# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
+		return (
+			"<|im_start|>system\n" + sys_prompt + "<|im_end|>\n"
+			+ "<|im_start|>user\n" + user_part + "<|im_end|>\n"
+			+ "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+		)
+	# 场景标题多为中文，旧英文模型下直接省略，避免中文提示词诱导模型说中文
 	if short_title == "" or _has_chinese(short_title):
 		short_title = "White Noise"
-	var safe_input := _to_ascii_english(english_text)
+	var safe_input := _to_ascii_english(user_text)
 	if safe_input == "":
 		safe_input = "hello"
 	var system_prompt := (
@@ -486,21 +567,6 @@ func _build_prompt(english_text: String) -> String:
 		+ "Always reply in natural English only. Never use Chinese characters or any other language. "
 		+ "Reply with ONE short warm sentence, at most 14 words, no quotes, no name prefix."
 	)
-	# Qwen3 对话模型：使用官方 ChatML 模板，并关闭思考模式（enable_thinking=false）
-	# 注意不要塞少样本示例进 system：0.6B 小模型容易直接复读示例，不针对玩家的话回复
-	if LlmService.prompt_format() == "qwen3":
-		var user_prompt := "Scene: " + short_title + "\nPlayer: " + safe_input
-		var qwen_system := (
-			"You are a gentle, warm guide in a white noise game, walking with the player. "
-			+ "Always reply in natural English only. Never use Chinese characters or any other language. "
-			+ "Reply with ONE short, specific, comforting sentence, at most 14 words. "
-			+ "No quotes, no name prefix, no emojis. Respond directly to what the player said."
-		)
-		return (
-			"<|im_start|>system\n" + qwen_system + "<|im_end|>\n"
-			+ "<|im_start|>user\n" + user_prompt + "<|im_end|>\n"
-			+ "<|im_start|>assistant\n<think>\n\n</think>\n\n"
-		)
 	# 兼容基座/续写式模型（如 MobileLLM）：纯英文提示，只允许输出英文
 	return (
 		system_prompt + "\n"
@@ -515,11 +581,17 @@ func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
 	_ai_buf += text
-	# 流式片段里只允许可打印 ASCII；出现中文/全角/乱码先不显示，等结束校验失败后用英文兜底替换
+	# 流式片段里只允许可打印字符；旧英文模型遇到中文/全角/乱码先不显示，等结束时用英文兜底替换
+	# 能读中文的模型（Qwen3）不限制语种，只挡控制符和对话模板标记
+	var allow_non_ascii := _multilingual()
 	for i in _ai_buf.length():
 		var c := _ai_buf.unicode_at(i)
-		if c < 32 or c > 126:
+		if c < 32:
 			return
+		if c > 126 and not allow_non_ascii:
+			return
+	if allow_non_ascii and (_ai_buf.contains("<|") or _ai_buf.contains("<think") or _ai_buf.contains("im_start")):
+		return
 	if _ai_label == null:
 		_create_ai_label()
 	if _ai_label != null:
@@ -575,8 +647,10 @@ func _finish_with_fallback(text: String, _reason: String) -> void:
 	_spawn(reply, true)
 	_set_status("")
 
-## 回复质量校验：只接受纯英文；过滤复读、乱码、照抄提示词、对话模板标记、残缺标点等异常输出
+## 回复质量校验：能读中文的模型不限语种，走多语言校验；旧英文模型只接受纯英文
 func _is_valid_reply(s: String, user_text: String) -> bool:
+	if _multilingual():
+		return _is_valid_reply_any(s, user_text)
 	if s.length() < 2 or s.length() > 96:
 		return false
 	var lower := s.to_lower().strip_edges()
@@ -639,6 +713,102 @@ func _is_valid_reply(s: String, user_text: String) -> bool:
 	if ascii_letter > 18 and word_count < 2:
 		return false
 	return true
+
+## 当前模型是否能直接读中文：清单里 prompt_format=qwen3 的对话模型可以，
+## 旧英文基座模型（MobileLLM）不行，仍需有道翻译 + 纯英文校验
+func _multilingual() -> bool:
+	return LlmService.prompt_format() == "qwen3"
+
+## 多语言直通输入：去掉换行/控制符，合并连续重复标点，限制长度（模型上下文只有 512）
+func _clean_input(text: String) -> String:
+	var s := ""
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c == 9 or c == 10 or c == 13:
+			s += " "
+		elif c >= 32:
+			s += char(c)
+	s = _collapse_same_punct(s)
+	if s.length() > 120:
+		s = s.substr(0, 120)
+	return s.strip_edges()
+
+## 连续同一个标点（「，，，，」「。。。」「????」）只留一个，避免异常符号把模型带偏
+func _collapse_same_punct(s: String) -> String:
+	var out := ""
+	var prev := -1
+	var run := 0
+	for i in s.length():
+		var c := s.unicode_at(i)
+		var is_p := _is_punct_char(c)
+		if is_p and c == prev:
+			run += 1
+			if run > 1:
+				continue
+		else:
+			run = 1 if is_p else 0
+		out += char(c)
+		prev = c
+	return out
+
+## 中英文标点判定
+func _is_punct_char(c: int) -> bool:
+	if c >= 33 and c <= 126:
+		return not ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122))
+	return c in [0x3002, 0xff0c, 0x3001, 0xff1b, 0xff1a, 0xff01, 0xff1f, 0x2026, 0x2014, 0xff5e, 0x00b7,
+		0x300c, 0x300d, 0x300e, 0x300f, 0x201c, 0x201d, 0x2018, 0x2019]
+
+## 多语言回复校验：不限语种，只挡复读、模板标记、照抄提示词、连字乱码、残缺标点
+func _is_valid_reply_any(s: String, user_text: String) -> bool:
+	if s.length() < 2 or s.length() > 96:
+		return false
+	var lower := s.to_lower().strip_edges()
+	var u_lower := user_text.to_lower().strip_edges()
+	if u_lower != "" and lower == u_lower:
+		return false
+	if lower.contains("<|") or lower.contains("<think") or lower.contains("im_start") or lower.contains("im_end"):
+		return false
+	for label in ["user:", "user：", "player:", "player：", "guide:", "guide：", "assistant:", "assistant：",
+			"用户：", "用户:", "玩家：", "玩家:", "向导：", "向导:", "助手：", "助手:", "场景：", "场景:"]:
+		if lower.begins_with(str(label).to_lower()):
+			return false
+	if s.ends_with("：") or s.ends_with(":") or s.ends_with("，") or s.ends_with(","):
+		return false
+	var han := 0
+	var letters := 0
+	var run := 1
+	var prev := -1
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c >= 0x4e00 and c <= 0x9fff:
+			han += 1
+		elif (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
+			letters += 1
+		if c == prev:
+			run += 1
+			if run >= 4:
+				return false  # 同一个字/符号连刷 4 次以上，基本是退化输出
+		else:
+			run = 1
+		prev = c
+	# 至少要有 2 个汉字或 2 个英文字母，纯标点/纯符号判废
+	if han < 2 and letters < 2:
+		return false
+	return true
+
+## 多语言回复规范化：保留中文，去掉控制符与模板标记，合并重复标点
+func _normalize_reply_any(s: String) -> String:
+	var out := ""
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c < 32:
+			if c == 9 or c == 10 or c == 13:
+				out += " "
+			continue
+		out += char(c)
+	out = out.replace("<|im_start|>", "").replace("<|im_end|>", "")
+	out = out.replace("<think>", "").replace("</think>", "")
+	return _collapse_same_punct(out).strip_edges()
 
 func _has_chinese(text: String) -> bool:
 	for i in text.length():
@@ -715,8 +885,10 @@ func _to_ascii_english(text: String) -> String:
 			out += " "
 	return _collapse_punct(out.strip_edges())
 
-## 模型回复规范化：允许英文弯引号/破折号转成 ASCII；出现其它非 ASCII（汉字、乱码）直接判废
+## 模型回复规范化：能读中文的模型保留中文；旧英文模型只留 ASCII，出现汉字/乱码直接判废
 func _normalize_reply(s: String) -> String:
+	if _multilingual():
+		return _normalize_reply_any(s)
 	if _has_chinese(s):
 		return ""
 	var out := ""
@@ -747,12 +919,15 @@ func _drop_ai_label() -> void:
 	_ai_label = null
 	_ai_item = {}
 
-## 本地兜底话术：固定英文；中英文关键词都能分类（中文弹幕翻译失败时也能选到合适类别）
+## 本地兜底话术：能读中文的模型 + 玩家说中文时用中文话术，其余情况用英文
 func _pick_fallback(user_text: String) -> String:
 	var key := _fallback_key(user_text)
 	if key == "generic" and _model_text != "" and _model_text != user_text:
 		key = _fallback_key(_model_text)
-	var pool: Array = FALLBACKS_EN.get(key, FALLBACKS_EN["generic"])
+	var src: Dictionary = FALLBACKS_EN
+	if _multilingual() and _has_chinese(user_text):
+		src = FALLBACKS_ZH
+	var pool: Array = src.get(key, src["generic"])
 	var line := ""
 	for attempt in 4:
 		var cand: String = str(pool[randi() % pool.size()])
@@ -831,7 +1006,7 @@ func _greet() -> void:
 	if not is_inside_tree() or not _enabled:
 		return
 	var title := _scene_title()
-	var msg := "Welcome. Send a message and let's chat."
+	var msg := "你好呀，发条弹幕聊聊吧。" if _multilingual() else "Welcome. Send a message and let's chat."
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 场景标题：%s" % title)
 	_spawn(msg, true)
