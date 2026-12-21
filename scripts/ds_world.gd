@@ -575,9 +575,23 @@ func _lightning(e: Dictionary) -> void:
 
 # ---------------- 小工具 ----------------
 
+# 单位圆顶点缓存：避免 _ellipse 每帧重复计算 segs 组 cos/sin（角度与顺序不变，画面零变化）
+var _unit_circle: Dictionary = {}
+
+func _unit_circle_pts(segs: int) -> PackedVector2Array:
+	if not _unit_circle.has(segs):
+		var u := PackedVector2Array()
+		for i in segs:
+			var a := TAU * float(i) / float(segs)
+			u.append(Vector2(cos(a), sin(a)))
+		_unit_circle[segs] = u
+	return _unit_circle[segs]
+
 func _ellipse(center: Vector2, rx: float, ry: float, rot: float, col: Color, segs: int = 16) -> void:
+	var u := _unit_circle_pts(segs)
 	var pts := PackedVector2Array()
+	pts.resize(segs)
 	for i in segs:
-		var a := TAU * float(i) / float(segs)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry).rotated(rot) + center)
+		var d: Vector2 = u[i]
+		pts[i] = Vector2(d.x * rx, d.y * ry).rotated(rot) + center
 	draw_colored_polygon(pts, col)

@@ -473,18 +473,34 @@ func _brazier(cx: float, base_y: float, sc: float, col: Color, col2: Color, ph: 
 	draw_line(Vector2(cx - 26.0 * sc, base_y - 46.0 * sc), Vector2(cx + 26.0 * sc, base_y - 46.0 * sc), Color(col.r, col.g, col.b, 0.65), 2.4 * sc, true)
 	_flame(cx, base_y - 44.0 * sc, sc, col, col2, ph)
 
+# 单位圆顶点缓存：避免 _oval_pts/_ellipse 每帧重复计算 segs 组 cos/sin（角度与顺序不变，画面零变化）
+var _unit_circle: Dictionary = {}
+
+func _unit_circle_pts(segs: int) -> PackedVector2Array:
+	if not _unit_circle.has(segs):
+		var u := PackedVector2Array()
+		for i in segs:
+			var a := TAU * float(i) / float(segs)
+			u.append(Vector2(cos(a), sin(a)))
+		_unit_circle[segs] = u
+	return _unit_circle[segs]
+
 func _oval_pts(c: Vector2, rx: float, ry: float, segs: int = 16) -> PackedVector2Array:
+	var u := _unit_circle_pts(segs)
 	var pts := PackedVector2Array()
+	pts.resize(segs)
 	for i in segs:
-		var a := TAU * float(i) / float(segs)
-		pts.append(Vector2(c.x + cos(a) * rx, c.y + sin(a) * ry))
+		var d: Vector2 = u[i]
+		pts[i] = Vector2(c.x + d.x * rx, c.y + d.y * ry)
 	return pts
 
 func _ellipse(center: Vector2, rx: float, ry: float, rot: float, col: Color, segs: int = 16) -> void:
+	var u := _unit_circle_pts(segs)
 	var pts := PackedVector2Array()
+	pts.resize(segs)
 	for i in segs:
-		var a := TAU * float(i) / float(segs)
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry).rotated(rot) + center)
+		var d: Vector2 = u[i]
+		pts[i] = Vector2(d.x * rx, d.y * ry).rotated(rot) + center
 	draw_colored_polygon(pts, col)
 
 # ---------- 各地标 ----------

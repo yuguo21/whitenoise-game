@@ -28,7 +28,15 @@ func _ready() -> void:
 func beam_origin() -> Vector2:
 	return global_position + Vector2(facing * 22.0, -33.0)
 
+# 方向只取决于 facing（±1），缓存两个方向，避免每条留言/每帧重复 cos/sin/normalize
+var _dir_right := Vector2(cos(TILT), sin(TILT)).normalized()
+var _dir_left := Vector2(-cos(TILT), sin(TILT)).normalized()
+
 func beam_dir() -> Vector2:
+	if facing == 1.0:
+		return _dir_right
+	if facing == -1.0:
+		return _dir_left
 	return Vector2(cos(TILT) * facing, sin(TILT)).normalized()
 
 func _draw() -> void:

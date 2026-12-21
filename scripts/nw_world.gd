@@ -246,11 +246,26 @@ func _draw() -> void:
 func _ox() -> float:
 	return cam_x - 640.0
 
+# 单位圆顶点缓存：_oval 每帧被调用上百次，原先每次都要算 segs 组 cos/sin 并新建数组。
+# 按分段数缓存单位圆（角度、顺序与原来完全一致），绘制时只做缩放平移，画面零变化。
+var _unit_circle: Dictionary = {}
+
+func _unit_circle_pts(segs: int) -> PackedVector2Array:
+	if not _unit_circle.has(segs):
+		var u := PackedVector2Array()
+		for i in segs:
+			var a := TAU * float(i) / float(segs)
+			u.append(Vector2(cos(a), sin(a)))
+		_unit_circle[segs] = u
+	return _unit_circle[segs]
+
 func _oval(c: Vector2, rx: float, ry: float, col: Color, segs: int = 18) -> void:
+	var u := _unit_circle_pts(segs)
 	var pts := PackedVector2Array()
+	pts.resize(segs)
 	for i in segs:
-		var a := TAU * float(i) / float(segs)
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+		var d: Vector2 = u[i]
+		pts[i] = Vector2(c.x + d.x * rx, c.y + d.y * ry)
 	draw_colored_polygon(pts, col)
 
 # ---------------- 天空 ----------------

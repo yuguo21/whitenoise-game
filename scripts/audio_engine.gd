@@ -157,11 +157,15 @@ func _process(dt: float) -> void:
 	var f_gain := 1.0 - exp(-dt * 2.5)   # 与 myNoise 约 1 秒的淡入淡出相当
 	var now := float(Time.get_ticks_msec()) / 1000.0
 
+	var debug_audio := "--debug-audio" in OS.get_cmdline_user_args()
 	for i in bands.size():
 		var b: Dictionary = bands[i]
-		b["vol"] = lerpf(b["vol"], b["target"], f_vol)
-		for k in ["a", "b"]:
-			b["g"][k] = lerpf(b["g"][k], b["gt"][k], f_gain)
+		var vol: float = lerpf(float(b["vol"]), float(b["target"]), f_vol)
+		b["vol"] = vol
+		var ga: Dictionary = b["g"]
+		var gta: Dictionary = b["gt"]
+		ga["a"] = lerpf(float(ga["a"]), float(gta["a"]), f_gain)
+		ga["b"] = lerpf(float(ga["b"]), float(gta["b"]), f_gain)
 
 		# 剩余不足 1 秒 → 另一条流从 0 起播，交叉淡入淡出
 		if playing and float(b["switched_at"]) < 0.0:
@@ -174,12 +178,12 @@ func _process(dt: float) -> void:
 					var pn: AudioStreamPlayer = b[nxt]
 					pn.volume_db = -80.0
 					pn.play()
-					b["gt"][nxt] = 1.0
-					b["gt"][cur] = 0.0
+					gta[nxt] = 1.0
+					gta[cur] = 0.0
 					b["cur"] = nxt
 					b["switched_at"] = now
 					switches += 1
-					if "--debug-audio" in OS.get_cmdline_user_args():
+					if debug_audio:
 						print("A/B 换流: 图层 %d → %s @ %.1fs（本段长 %.1fs）" % [i, nxt, now, pc.stream.get_length()])
 
 		# 旧的流跑够 1.2 秒就停
@@ -190,11 +194,13 @@ func _process(dt: float) -> void:
 				po.stop()
 			b["switched_at"] = -1.0
 
-		# 应用增益
-		for k in ["a", "b"]:
-			var p: AudioStreamPlayer = b[k]
-			var g: float = float(b["vol"]) * float(b["g"][k])
-			p.volume_db = -80.0 if g < 0.0005 else linear_to_db(g)
+		# 应用增益（直接展开 a/b，避免每帧创建 ["a","b"] 数组字面量与重复字典查找）
+		var pa: AudioStreamPlayer = b["a"]
+		var pb: AudioStreamPlayer = b["b"]
+		var va: float = vol * float(ga["a"])
+		var vb: float = vol * float(ga["b"])
+		pa.volume_db = -80.0 if va < 0.0005 else linear_to_db(va)
+		pb.volume_db = -80.0 if vb < 0.0005 else linear_to_db(vb)
 
 func debug_state() -> String:
 	var s := ""

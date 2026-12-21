@@ -192,20 +192,18 @@ func _input(event: InputEvent) -> void:
 func _seg_at(x: float) -> int:
 	return clampi(int(floor((x - START_X) / SEG_W)), 0, SEG_N - 1)
 
-func _illum(pos: Vector2) -> float:
+func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: float) -> float:
 	if not lamp_on:
 		return 0.0
-	var o: Vector2 = flashlight.beam_origin()
 	var d: Vector2 = pos - o
 	var dist := d.length()
-	if dist > flashlight.beam_range or dist < 0.001:
+	if dist > beam_range or dist < 0.001:
 		return 0.0
-	var ang := absf(flashlight.beam_dir().angle_to(d))
-	var half: float = flashlight.beam_half
+	var ang := absf(beam_d.angle_to(d))
 	if ang > half:
 		return 0.0
 	var fa := 1.0 - ang / half
-	var fd := clampf(1.0 - dist / flashlight.beam_range, 0.0, 1.0)
+	var fd := clampf(1.0 - dist / beam_range, 0.0, 1.0)
 	return clampf(pow(fa, 0.72) * (0.45 + 0.55 * fd) * 1.9, 0.0, 1.0)
 
 func _process(dt: float) -> void:
@@ -249,15 +247,21 @@ func _process(dt: float) -> void:
 
 	# 留言：被光锥扫到才显形
 	var visible_count := 0
-	var items: Array = []
+	# 插值系数每帧只算一次；items 就是 messages 本身（同一批字典引用、同一顺序），
+	# 去掉每帧新建数组 + 逐条 append（画面与行为完全一致）。
+	var fade_k := 1.0 - exp(-dt * 7.0)
+	# 光束几何每帧固定，提到循环外只算一次（原来每条留言都重复取 origin/dir/range/half）
+	var beam_o: Vector2 = flashlight.beam_origin()
+	var beam_d: Vector2 = flashlight.beam_dir()
+	var beam_half: float = flashlight.beam_half
+	var beam_range: float = flashlight.beam_range
 	for m in messages:
 		var base := Vector2(float(m["x"]), GROUND_Y - 64.0 - float(m["y"]))
-		var target := _illum(base)
-		m["a"] = lerpf(float(m["a"]), target, 1.0 - exp(-dt * 7.0))
+		var target := _illum(base, beam_o, beam_d, beam_half, beam_range)
+		m["a"] = lerpf(float(m["a"]), target, fade_k)
 		if float(m["a"]) > 0.15:
 			visible_count += 1
-		items.append(m)
-	texts_layer.items = items
+	texts_layer.items = messages
 	texts_layer.queue_redraw()
 
 	# HUD
