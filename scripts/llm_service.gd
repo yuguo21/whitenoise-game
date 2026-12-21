@@ -13,15 +13,16 @@ signal component_changed()
 signal component_progress(done_bytes: int, total_bytes: int)
 signal component_finished(ok: bool, message: String)
 
-const MODEL_FILE := "mobilellm-125m-q4_k_m.gguf"
-const MODEL_RES := "res://models/" + MODEL_FILE
+const DEFAULT_MODEL_FILE := "qwen3-0.6b-q4_k_m.gguf"
+const DEFAULT_MODEL_NAME := "Qwen3-0.6B"
+const DEFAULT_PROMPT_FORMAT := "qwen3"
 const COMPONENT_DIR := "user://llm_component"
-const USER_MODEL := COMPONENT_DIR + "/" + MODEL_FILE
 const MANIFEST_PATH := "res://data/component_ai.json"
 const LOG_PATH := "user://llm_debug.log"
 const N_CTX := 512
 const N_THREADS := 4
-const DL_TIMEOUT := 300.0
+# 模型约 400MB，不设 HTTPRequest 总超时（0=不限时），由玩家点击取消或网络错误结束
+const DL_TIMEOUT := 0.0
 const PROGRESS_INTERVAL := 0.1
 
 ## 玩家正在输入框打字时为 true：各场景主脚本据此屏蔽键盘快捷键（F 手电、空格暂停、A/D 走路等）
@@ -33,6 +34,11 @@ var _busy := false
 var _acc := ""
 var _model_path := ""
 var _model_arg := ""
+var _model_file := DEFAULT_MODEL_FILE
+var _model_res := "res://models/" + DEFAULT_MODEL_FILE
+var _user_model := COMPONENT_DIR + "/" + DEFAULT_MODEL_FILE
+var _model_name := DEFAULT_MODEL_NAME
+var _prompt_format := DEFAULT_PROMPT_FORMAT
 var _req_id := 0
 var _last_error := ""
 var _prepared := false
@@ -72,7 +78,7 @@ func _ready() -> void:
 		elif a == "--force-component":
 			_force_component = true
 	_read_component_meta()
-	# 不在启动瞬间复制 90MB，挪到首帧之后，菜单出来更快
+	# 不在启动瞬间检查/复制模型，挪到首帧之后，菜单出来更快
 	call_deferred("_prepare_model")
 
 func _read_component_meta() -> void:
@@ -89,6 +95,17 @@ func _read_component_meta() -> void:
 	var item = comps.get("ai_danmaku", {})
 	if typeof(item) != TYPE_DICTIONARY:
 		return
+	var fname := str(item.get("file", "")).strip_edges()
+	if fname != "":
+		_model_file = fname
+		_model_res = "res://models/" + _model_file
+		_user_model = COMPONENT_DIR + "/" + _model_file
+	var mname := str(item.get("model", "")).strip_edges()
+	if mname != "":
+		_model_name = mname
+	var fmt := str(item.get("prompt_format", "")).strip_edges()
+	if fmt != "":
+		_prompt_format = fmt
 	_comp_total = int(item.get("bytes", 0))
 	var arr = item.get("urls", [])
 	if typeof(arr) == TYPE_ARRAY:
@@ -120,6 +137,12 @@ func component_size_text() -> String:
 		return ""
 	return "%.1f MB" % (float(_comp_total) / 1048576.0)
 
+func component_model_name() -> String:
+	return _model_name
+
+func prompt_format() -> String:
+	return _prompt_format
+
 func is_component_downloading() -> bool:
 	return _dl_running
 
@@ -145,7 +168,7 @@ func _file_size(path: String) -> int:
 func _user_model_valid() -> bool:
 	if _comp_total <= 0:
 		return false
-	return _file_size(USER_MODEL) == _comp_total
+	return _file_size(_user_model) == _comp_total
 
 ## 准备模型路径：优先用随包内置模型（完整版/开发版），否则检查已下载的组件
 func _prepare_model() -> void:
@@ -157,16 +180,16 @@ func _prepare_model() -> void:
 		_component_ready = FileAccess.file_exists(_model_path)
 		component_changed.emit()
 		return
-	if not _force_component and FileAccess.file_exists(MODEL_RES):
+	if not _force_component and FileAccess.file_exists(_model_res):
 		if OS.has_feature("android"):
 			_copy_bundled_model()
 		else:
-			_model_path = ProjectSettings.globalize_path(MODEL_RES)
+			_model_path = ProjectSettings.globalize_path(_model_res)
 			_component_ready = true
 		component_changed.emit()
 		return
 	if _user_model_valid():
-		_model_path = ProjectSettings.globalize_path(USER_MODEL)
+		_model_path = ProjectSettings.globalize_path(_user_model)
 		_component_ready = true
 	else:
 		_model_path = ""
@@ -175,18 +198,18 @@ func _prepare_model() -> void:
 
 ## 完整版 APK 内置了模型：首次复制到 user://llm_component/ 供 llama.cpp 读取，之后复用
 func _copy_bundled_model() -> void:
-	var src_size := _file_size(MODEL_RES)
+	var src_size := _file_size(_model_res)
 	if src_size <= 0:
 		_last_error = "内置模型文件缺失"
 		_log(_last_error)
 		return
-	if _file_size(USER_MODEL) == src_size:
-		_model_path = ProjectSettings.globalize_path(USER_MODEL)
+	if _file_size(_user_model) == src_size:
+		_model_path = ProjectSettings.globalize_path(_user_model)
 		_component_ready = true
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(COMPONENT_DIR))
-	var rr := FileAccess.open(MODEL_RES, FileAccess.READ)
-	var ww := FileAccess.open(USER_MODEL + ".part", FileAccess.WRITE)
+	var rr := FileAccess.open(_model_res, FileAccess.READ)
+	var ww := FileAccess.open(_user_model + ".part", FileAccess.WRITE)
 	if rr == null or ww == null:
 		_last_error = "模型复制失败"
 		_log(_last_error)
@@ -200,9 +223,9 @@ func _copy_bundled_model() -> void:
 	rr.close()
 	var da := DirAccess.open(COMPONENT_DIR)
 	if da != null:
-		da.rename(MODEL_FILE + ".part", MODEL_FILE)
-	_model_path = ProjectSettings.globalize_path(USER_MODEL)
-	_component_ready = _file_size(USER_MODEL) == src_size
+		da.rename(_model_file + ".part", _model_file)
+	_model_path = ProjectSettings.globalize_path(_user_model)
+	_component_ready = _file_size(_user_model) == src_size
 	_log("内置模型已复制到 user://llm_component（%d 字节）" % src_size)
 
 # ---------- 组件按需下载 ----------
@@ -243,7 +266,7 @@ func _begin_url() -> void:
 	if _dl_index >= _dl_urls.size():
 		_finish_component(false, _dl_last_err if _dl_last_err != "" else "所有下载线路均失败")
 		return
-	var part := USER_MODEL + ".part"
+	var part := _user_model + ".part"
 	var part_abs := ProjectSettings.globalize_path(part)
 	if FileAccess.file_exists(part):
 		DirAccess.remove_absolute(part_abs)
@@ -259,12 +282,12 @@ func _begin_url() -> void:
 func _on_dl_completed(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	if not _dl_running:
 		return
-	var part := USER_MODEL + ".part"
+	var part := _user_model + ".part"
 	var part_abs := ProjectSettings.globalize_path(part)
 	var got := _file_size(part)
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and got == _comp_total:
-		var dst_abs := ProjectSettings.globalize_path(USER_MODEL)
-		if FileAccess.file_exists(USER_MODEL):
+		var dst_abs := ProjectSettings.globalize_path(_user_model)
+		if FileAccess.file_exists(_user_model):
 			DirAccess.remove_absolute(dst_abs)
 		var err := DirAccess.rename_absolute(part_abs, dst_abs)
 		if err == OK and _user_model_valid():
@@ -315,7 +338,7 @@ func cancel_component_download() -> void:
 		_dl_req.download_file = ""
 		if _dl_req.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 			_dl_req.cancel_request()
-	var part := USER_MODEL + ".part"
+	var part := _user_model + ".part"
 	if FileAccess.file_exists(part):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(part))
 	_log("已取消 AI 弹幕组件下载")

@@ -9,3 +9,5 @@ build/
 *.log
 *.tmp
 *.bak
+# llama.cpp / godot-cpp 本地构建目录
+_llm_work/

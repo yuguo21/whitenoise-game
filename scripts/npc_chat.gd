@@ -1,7 +1,7 @@
 extends Control
-## 弹幕互动模块：玩家在底部输入弹幕，MobileLLM-125M（LlmService）生成回复并以弹幕飘出
+## 弹幕互动模块：玩家在底部输入弹幕，本地组件模型（Qwen3-0.6B，LlmService）生成回复并以弹幕飘出
 ## 挂在公共 control_bar.gd 上，125 个场景自动生效；弹幕层不挡触摸，输入框区域让给键盘/按钮
-## MobileLLM-125M 是英文预训练小模型，只让它说英文：中文弹幕先经有道词典翻译成英文再喂给模型；
+## 统一要求模型只说英文：中文弹幕先经有道词典翻译成英文再喂给模型；
 ## 回复必须通过纯英文校验，不合格或翻译失败时用预置英文话术兜底
 
 const MenuScript := preload("res://scripts/menu.gd")
@@ -19,7 +19,7 @@ const MAX_DANMAKU := 8
 const BTN_H := 34.0
 const MARGIN_X := 24.0
 const MARGIN_BOTTOM := 16.0
-const MAX_TOKENS := 28
+const MAX_TOKENS := 32
 
 ## 少样本示例里的助手回复；模型复读示例时判为无效
 const EXAMPLE_REPLIES := [
@@ -360,7 +360,7 @@ func _start_generation(english_text: String, original_text: String) -> void:
 	var prompt := _build_prompt(english_text)
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 发送给模型：%s" % english_text)
-	var ok := LlmService.start(prompt, MAX_TOKENS, 0.55, 0.9, 40, 1.2)
+	var ok := LlmService.start(prompt, MAX_TOKENS, 0.6, 0.9, 40, 1.1)
 	# start 失败时 LlmService 已同步发出 failed 信号并走过 _on_failed 兜底，这里不要重复弹幕
 	if not ok and _ai_active:
 		_finish_with_fallback(original_text, "启动失败")
@@ -481,11 +481,29 @@ func _build_prompt(english_text: String) -> String:
 	var safe_input := _to_ascii_english(english_text)
 	if safe_input == "":
 		safe_input = "hello"
-	# 纯英文提示：MobileLLM 是英文预训练模型，只允许输出英文
-	return (
+	var system_prompt := (
 		"You are a gentle guide in a white noise game, walking with the player. "
 		+ "Always reply in natural English only. Never use Chinese characters or any other language. "
-		+ "Reply with ONE short warm sentence, at most 14 words, no quotes, no name prefix.\n"
+		+ "Reply with ONE short warm sentence, at most 14 words, no quotes, no name prefix."
+	)
+	# Qwen3 对话模型：使用官方 ChatML 模板，并关闭思考模式（enable_thinking=false）
+	# 注意不要塞少样本示例进 system：0.6B 小模型容易直接复读示例，不针对玩家的话回复
+	if LlmService.prompt_format() == "qwen3":
+		var user_prompt := "Scene: " + short_title + "\nPlayer: " + safe_input
+		var qwen_system := (
+			"You are a gentle, warm guide in a white noise game, walking with the player. "
+			+ "Always reply in natural English only. Never use Chinese characters or any other language. "
+			+ "Reply with ONE short, specific, comforting sentence, at most 14 words. "
+			+ "No quotes, no name prefix, no emojis. Respond directly to what the player said."
+		)
+		return (
+			"<|im_start|>system\n" + qwen_system + "<|im_end|>\n"
+			+ "<|im_start|>user\n" + user_prompt + "<|im_end|>\n"
+			+ "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+		)
+	# 兼容基座/续写式模型（如 MobileLLM）：纯英文提示，只允许输出英文
+	return (
+		system_prompt + "\n"
 		+ "Scene: " + short_title + "\n"
 		+ "Player: hello\nGuide: Hi there, welcome to the white noise world.\n"
 		+ "Player: I am tired\nGuide: Take a slow breath and rest for a while.\n"
@@ -557,13 +575,16 @@ func _finish_with_fallback(text: String, _reason: String) -> void:
 	_spawn(reply, true)
 	_set_status("")
 
-## 回复质量校验：只接受纯英文；过滤复读、乱码、照抄提示词、残缺标点等 MobileLLM 常见翻车
+## 回复质量校验：只接受纯英文；过滤复读、乱码、照抄提示词、对话模板标记、残缺标点等异常输出
 func _is_valid_reply(s: String, user_text: String) -> bool:
 	if s.length() < 2 or s.length() > 96:
 		return false
 	var lower := s.to_lower().strip_edges()
 	var u_lower := user_text.to_lower().strip_edges()
 	if u_lower != "" and lower == u_lower:
+		return false
+	# 模型把 ChatML / 思考模式标记吐出来时判废，交给英文兜底
+	if lower.contains("<|") or lower.contains("<think") or lower.contains("</think") or lower.contains("im_start") or lower.contains("im_end"):
 		return false
 	# 模型把提示词标签照抄出来
 	for label in ["user:", "user：", "player:", "player：", "guide:", "guide：", "assistant:", "assistant：",
@@ -572,10 +593,11 @@ func _is_valid_reply(s: String, user_text: String) -> bool:
 			return false
 	if s.ends_with("：") or s.ends_with(":") or s.ends_with("，") or s.ends_with(","):
 		return false
-	for ex in EXAMPLE_REPLIES:
-		var ex_lower := str(ex).to_lower()
-		if lower == ex_lower or lower.begins_with(ex_lower):
-			return false
+	if LlmService.prompt_format() != "qwen3":
+		for ex in EXAMPLE_REPLIES:
+			var ex_lower := str(ex).to_lower()
+			if lower == ex_lower or lower.begins_with(ex_lower):
+				return false
 	var ascii_letter := 0
 	var word_count := 0
 	var in_word := false
@@ -632,7 +654,7 @@ func _has_ascii_letter(text: String) -> bool:
 			return true
 	return false
 
-## 把中文/全角标点统一转成英文标点，避免全角符号喂给 MobileLLM 后输出乱码
+## 把中文/全角标点统一转成英文标点，避免全角符号喂给模型后输出乱码或污染回复
 func _normalize_punct(text: String) -> String:
 	var out := ""
 	for i in text.length():

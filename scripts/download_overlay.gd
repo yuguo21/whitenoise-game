@@ -39,23 +39,23 @@ func show_download(item_title: String, dir: String) -> void:
 	done_text = "下载完成，正在进入场景…"
 	_reset_common()
 
-func show_component_confirm(size_text: String) -> void:
+func show_component_confirm(model_name: String, size_text: String) -> void:
 	kind = "component"
 	state = "confirm"
 	title = "AI 弹幕组件"
 	dir_name = ""
 	head_text = "下载 AI 弹幕组件？"
-	desc_text = "本地小模型 MobileLLM-125M · " + size_text + " · 下载后离线运行，不需要可不下载"
+	desc_text = "本地小模型 " + model_name + " · " + size_text + " · 下载后离线运行，不需要可不下载"
 	done_text = "下载完成，正在启用 AI 弹幕…"
 	_reset_common()
 
-func show_component_download(size_text: String) -> void:
+func show_component_download(model_name: String, size_text: String) -> void:
 	kind = "component"
 	state = "downloading"
 	title = "AI 弹幕组件"
 	dir_name = ""
 	head_text = "正在下载 AI 弹幕组件…"
-	desc_text = "本地小模型 MobileLLM-125M · " + size_text + " · 只需下载一次，之后离线可用"
+	desc_text = "本地小模型 " + model_name + " · " + size_text + " · 只需下载一次，之后离线可用"
 	done_text = "下载完成，正在启用 AI 弹幕…"
 	_reset_common()
 

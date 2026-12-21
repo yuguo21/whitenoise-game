@@ -70,7 +70,7 @@ func _ready() -> void:
 	_refresh_auto()
 	_refresh_timer()
 
-	# 弹幕互动层（玩家发弹幕、MobileLLM-125M 回复）：放在调音面板之前，弹幕从面板下方飘过
+	# 弹幕互动层（玩家发弹幕、本地模型回复）：放在调音面板之前，弹幕从面板下方飘过
 	chat = Control.new()
 	chat.set_script(load("res://scripts/npc_chat.gd"))
 	chat.size = size
@@ -235,10 +235,10 @@ func _on_ai_pressed() -> void:
 	dl_overlay.visible = true
 	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	if LlmService.is_component_downloading():
-		dl_overlay.show_component_download(LlmService.component_size_text())
+		dl_overlay.show_component_download(LlmService.component_model_name(), LlmService.component_size_text())
 		dl_overlay.set_progress(0, LlmService.component_size(), 0, 1)
 	else:
-		dl_overlay.show_component_confirm(LlmService.component_size_text())
+		dl_overlay.show_component_confirm(LlmService.component_model_name(), LlmService.component_size_text())
 
 func _start_component_download() -> void:
 	_dl_token += 1
@@ -247,7 +247,7 @@ func _start_component_download() -> void:
 	_dl_target = ""
 	dl_overlay.visible = true
 	dl_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	dl_overlay.show_component_download(LlmService.component_size_text())
+	dl_overlay.show_component_download(LlmService.component_model_name(), LlmService.component_size_text())
 	dl_overlay.set_progress(0, LlmService.component_size(), 0, 1)
 	LlmService.start_component_download()
 	_refresh_ai()
