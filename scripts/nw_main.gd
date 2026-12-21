@@ -37,6 +37,10 @@ var reload_timer := 0.0
 var space_locked := false
 var cam_base_x := 0.0
 
+var ambient: Node
+var whisper: Node2D
+var companion: Node2D
+
 var preset_vecs: Array = []
 var preset_en: Array = []
 var preset_cn: Array = []
@@ -124,6 +128,25 @@ func _build_world() -> void:
 	add_child(texts_layer)
 	texts_layer.font = font
 	texts_layer.items = []
+
+	# 环境低语：影子同伴与整点铃共用（不依赖 AI 弹幕层，组件没下载也能显示）
+	ambient = Node.new()
+	ambient.set_script(load("res://scripts/ambient_say.gd"))
+	add_child(ambient)
+	ambient.said.connect(_on_ambient_said)
+
+	whisper = Node2D.new()
+	whisper.set_script(load("res://scripts/whisper.gd"))
+	whisper.z_index = 4
+	whisper.font = font
+	add_child(whisper)
+
+	companion = Node2D.new()
+	companion.set_script(load("res://scripts/companion.gd"))
+	add_child(companion)
+	companion.setup(player, whisper, ambient, Callable(self, "_ambient_ctx"))
+
+	HourlyBell.rung.connect(_on_hourly_bell)
 
 	cam = Camera2D.new()
 	cam.position = Vector2(player.position.x, 360)
@@ -244,6 +267,12 @@ func _process(dt: float) -> void:
 		world.seg = seg
 	noise.set_levels(preset_vecs[seg])
 
+	# 无声路段：影子化成人形跟上来，说一句话
+	var silent := _is_silent(seg)
+	player.hide_shadow = silent
+	if companion != null:
+		companion.set_silent(silent, seg)
+
 	cam_base_x = lerpf(cam_base_x, player.position.x, 1.0 - exp(-dt * 8.0))
 	cam.position.x = cam_base_x + float(world.shake_x)
 	cam.position.y = 360.0 + float(world.shake_y)
@@ -275,3 +304,33 @@ func _process(dt: float) -> void:
 			noise.toggle()
 	else:
 		space_locked = false
+## 无声路段判定：该路段的十条音频电平全为 0（myNoise 的静音预设）
+func _is_silent(i: int) -> bool:
+	if i < 0 or i >= preset_vecs.size():
+		return false
+	var vec: Array = preset_vecs[i]
+	var total := 0.0
+	for v in vec:
+		total += absf(float(v))
+	return total < 0.01
+
+## 低语的上下文：当前时间 + 场景名 + 路段名
+func _ambient_ctx() -> Dictionary:
+	var t := Time.get_datetime_dict_from_system()
+	return {
+		"time": "%02d:%02d" % [int(t["hour"]), int(t["minute"])],
+		"scene": str(cfg.get("title_cn", cfg.get("title", ""))),
+		"seg": str(preset_cn[clampi(seg, 0, preset_cn.size() - 1)]) if not preset_cn.is_empty() else "",
+	}
+
+func _on_ambient_said(text: String) -> void:
+	if whisper == null or player == null:
+		return
+	var at: Vector2 = player.position + Vector2(0, -104)
+	if companion != null and bool(companion.active):
+		at = companion.position + Vector2(0, -100)
+	whisper.show_at(at, text)
+
+func _on_hourly_bell(_h: int, _m: int) -> void:
+	if ambient != null:
+		ambient.ask("bell", _ambient_ctx())

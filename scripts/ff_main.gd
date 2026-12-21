@@ -41,6 +41,7 @@ var space_locked := false
 var cam_base_x := 0.0
 
 var preset_vecs: Array = []
+var _rig: Node
 var preset_en: Array = []
 var preset_cn: Array = []
 
@@ -231,6 +232,9 @@ func _process(dt: float) -> void:
 	if s != seg:
 		seg = s
 		noise.set_levels(preset_vecs[seg])
+	_ensure_ambient()
+	if _rig != null:
+		_rig.sync(seg, preset_vecs[seg], preset_cn[clampi(seg, 0, preset_cn.size() - 1)])
 		world.seg = seg
 	noise.set_levels(preset_vecs[seg])
 
@@ -271,3 +275,10 @@ func _process(dt: float) -> void:
 			noise.toggle()
 	else:
 		space_locked = false
+## 环境低语：影子同伴 + 整点铃（懒加载，玩家与音频就绪后装配）
+func _ensure_ambient() -> void:
+	if _rig != null or player == null or preset_vecs.is_empty():
+		return
+	_rig = preload("res://scripts/ambient_rig.gd").new()
+	add_child(_rig)
+	_rig.build(self, player, font, "Flying Fortress · 飞行堡垒")

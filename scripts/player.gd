@@ -11,6 +11,7 @@ var phase := 0.0
 var walking := false
 var facing := 1.0
 var lamp_on := true
+var hide_shadow := false    # 无声路段里影子化成人形，椭圆影子让位
 var touch_dir := 0.0      # 手机端移动组件的方向（-1 左 / +1 右），由 touch_pad.gd 每帧写入
 
 # 自动走路：走到 max_x（路的尽头）掉头走到 min_x，来回循环；玩家一按方向键就停掉
@@ -52,8 +53,9 @@ func _draw() -> void:
 	var dark := Color(0.55, 0.60, 0.70)
 	var swing := sin(phase) * 9.0 * (1.0 if walking else 0.0)
 
-	# 影子
-	draw_circle(Vector2(0, 2), 16.0, Color(0, 0, 0, 0.28))
+	# 影子（无声路段里由 companion.gd 的人形影子接替）
+	if not hide_shadow:
+		draw_circle(Vector2(0, 2), 16.0, Color(0, 0, 0, 0.28))
 	# 腿
 	draw_line(Vector2(-2, -18), Vector2(-2 + swing, 0), dark, 4.0)
 	draw_line(Vector2(2, -18), Vector2(2 - swing, 0), dark, 4.0)
