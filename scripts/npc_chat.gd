@@ -1,11 +1,14 @@
 extends Control
 ## 弹幕互动模块：玩家在底部输入弹幕，MobileLLM-125M（LlmService）生成回复并以弹幕飘出
 ## 挂在公共 control_bar.gd 上，125 个场景自动生效；弹幕层不挡触摸，输入框区域让给键盘/按钮
-## 质量兜底：MobileLLM-125M 是英文预训练小模型，中文生成偶尔复读/乱码；先校验，不合格就换预置中文话术，
-## 保证玩家每次都能收到一句通顺的鼓励（接入 Qwen2.5-0.5B 等中文 GGUF 后校验通过率会自然提高，无需改代码）
+## MobileLLM-125M 是英文预训练小模型，只让它说英文：中文弹幕先经有道词典翻译成英文再喂给模型；
+## 回复必须通过纯英文校验，不合格或翻译失败时用预置英文话术兜底
 
 const MenuScript := preload("res://scripts/menu.gd")
 const NW_INDEX := "res://data/nw_index.json"
+const YOUDAO_RESULT_URL := "https://dict.youdao.com/result?word=%s&lang=en"
+const YOUDAO_JSON_URL := "https://dict.youdao.com/jsonapi?q=%s"
+const TRANSLATE_TIMEOUT := 8.0
 
 const LANE_TOP := 352.0
 const LANE_STEP := 34.0
@@ -20,67 +23,10 @@ const MAX_TOKENS := 28
 
 ## 少样本示例里的助手回复；模型复读示例时判为无效
 const EXAMPLE_REPLIES := [
-	"你好呀，欢迎来到这片声音世界。",
-	"辛苦了，坐下来听会儿声音吧。",
 	"Hi there, welcome to the white noise world.",
 	"Take a slow breath and rest for a while.",
+	"It really is. Stay a little longer and enjoy it.",
 ]
-
-const FALLBACKS := {
-	"tired": [
-		"累了就放慢脚步，让声音替你扛一会儿。",
-		"辛苦啦，深呼吸，听一听周围的声音。",
-		"走了这么久，先歇一歇吧，我陪着你。",
-		"肩膀松一松，今晚不用那么用力。",
-	],
-	"sleep": [
-		"睡不着也没关系，让白噪音轻轻哄你。",
-		"夜深了，把心事交给声音，慢慢闭上眼睛。",
-		"今晚先好好休息，明天的事明天再想。",
-		"别着急，呼吸跟着声音慢下来就好。",
-	],
-	"comfort": [
-		"别怕，我就在弹幕这头陪着你。",
-		"难过的时候慢慢走，路会接住你的。",
-		"一切都来得及，先照顾好现在的自己。",
-		"你愿意说出来，已经很勇敢了。",
-	],
-	"hello": [
-		"你好呀，欢迎来到这片声音世界。",
-		"嗨，我在呢，发条弹幕和我聊聊吧。",
-		"见到你真好，今晚想听点什么？",
-		"你好，慢慢逛，我一直在。",
-	],
-	"thanks": [
-		"不客气，能陪到你就好。",
-		"该说谢谢的是我，谢谢你来这里。",
-		"不用谢，愿你今晚心里暖暖的。",
-	],
-	"pretty": [
-		"这里很美吧，多待一会儿再走。",
-		"你发现了它最动人的一面。",
-		"喜欢的话，就把这一刻记在心里。",
-	],
-	"encourage": [
-		"加油，你比自己想的更厉害。",
-		"一步一步来，你已经做得很好了。",
-		"别急，慢一点也能到达想去的地方。",
-		"相信自己，我一直在为你加油。",
-	],
-	"sound": [
-		"把音量调到最舒服的位置，让声音包住你。",
-		"每个路段的声音都不一样，慢慢听。",
-		"闭上眼听一会儿，会有不一样的感觉。",
-	],
-	"generic": [
-		"慢慢走，声音会陪你到下个路口。",
-		"今晚的风很轻，适合放空一会儿。",
-		"我在听呢，再多说一点也可以。",
-		"走着走着，心里的杂音就小了。",
-		"愿你被这片声音温柔以待。",
-		"抬起手电照照看，前方还有惊喜。",
-	],
-}
 
 const FALLBACKS_EN := {
 	"tired": [
@@ -139,6 +85,7 @@ var _seq := 0
 var _enabled := false
 var _greeted := false
 var _user_text := ""
+var _model_text := ""  # 实际喂给模型的英文输入（中文弹幕为翻译后的英文）
 var _ai_active := false
 var _ai_elapsed := 0.0
 var _ai_label: Label = null
@@ -146,6 +93,13 @@ var _ai_item: Dictionary = {}
 var _ai_buf := ""
 var _ai_token := 0
 var _status_hold := 0.0
+
+# 有道词典翻译请求（中文弹幕 -> 英文）
+var _translate_req: HTTPRequest = null
+var _tr_text := ""
+var _tr_token := -1
+var _tr_phase := 0  # 0=词典结果页整句翻译，1=jsonapi 词语翻译
+var _tr_retry_json := false
 
 var _last_fallback := ""
 var _title_cache := ""
@@ -158,6 +112,12 @@ func _ready() -> void:
 
 	_build_input_row()
 	_recompute_lanes()
+	# 有道词典翻译请求节点（复用，避免每次发弹幕新建）
+	_translate_req = HTTPRequest.new()
+	_translate_req.timeout = TRANSLATE_TIMEOUT
+	_translate_req.body_size_limit = 2 * 1024 * 1024
+	add_child(_translate_req)
+	_translate_req.request_completed.connect(_on_translate_completed)
 	LlmService.chunk.connect(_on_chunk)
 	LlmService.finished.connect(_on_finished)
 	LlmService.failed.connect(_on_failed)
@@ -185,6 +145,10 @@ func set_enabled(on: bool) -> void:
 			_edit.release_focus()
 		LlmService.typing = false
 		DisplayServer.virtual_keyboard_hide()
+		_ai_token += 1
+		if _translate_req != null:
+			_translate_req.cancel_request()
+		_tr_text = ""
 		if _ai_active:
 			_ai_active = false
 			LlmService.cancel()
@@ -356,45 +320,188 @@ func _submit() -> void:
 
 func _send_text(text: String) -> void:
 	_user_text = text
+	_model_text = ""
 	_spawn("我：" + text, false)
-	# 正在生成上一轮就先停掉，按最新一条弹幕回复
+	# 正在生成或翻译上一轮就先停掉，按最新一条弹幕回复
 	if LlmService.is_busy():
 		LlmService.cancel()
-	_drop_ai_label()
 	_ai_token += 1
+	_ai_active = false
+	_ai_elapsed = 0.0
+	_ai_buf = ""
+	_drop_ai_label()
+	if _translate_req != null:
+		_translate_req.cancel_request()
+	_tr_text = ""
+	# 英文直接进模型（先把中文标点转成英文标点）；含汉字则先经有道翻译
+	var cleaned_input := _normalize_punct(text)
+	if not _has_chinese(cleaned_input):
+		_start_generation(_to_ascii_english(text), text)
+		return
+	_tr_text = text
+	_tr_token = _ai_token
+	_tr_phase = 0
+	_set_status("正在翻译…", 20.0)
+	if "--debug-llm" in OS.get_cmdline_user_args():
+		print("[chat] 有道翻译请求：%s" % text)
+	var url := YOUDAO_RESULT_URL % text.uri_encode()
+	var err := _translate_req.request(url)
+	if err != OK:
+		LlmService._log("有道翻译请求发起失败(%d)" % err)
+		_translate_failed()
+
+func _start_generation(english_text: String, original_text: String) -> void:
+	_user_text = original_text
+	_model_text = english_text
 	_ai_active = true
 	_ai_elapsed = 0.0
 	_ai_buf = ""
 	_set_status("AI 正在想…", 30.0)
-	var prompt := _build_prompt(text)
+	var prompt := _build_prompt(english_text)
 	if "--debug-llm" in OS.get_cmdline_user_args():
-		print("[chat] 发送：%s" % text)
-	var ok := LlmService.start(prompt, MAX_TOKENS, 0.7, 0.9, 40, 1.25)
-	if not ok:
-		_finish_with_fallback(text, "启动失败")
+		print("[chat] 发送给模型：%s" % english_text)
+	var ok := LlmService.start(prompt, MAX_TOKENS, 0.55, 0.9, 40, 1.2)
+	# start 失败时 LlmService 已同步发出 failed 信号并走过 _on_failed 兜底，这里不要重复弹幕
+	if not ok and _ai_active:
+		_finish_with_fallback(original_text, "启动失败")
 
-func _build_prompt(user_text: String) -> String:
-	var title := _scene_title()
-	var short_title := title.split("·")[0].strip_edges()
-	if short_title == "":
+# ---------- 有道词典翻译（中文弹幕 -> 英文） ----------
+
+func _on_translate_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if not _enabled or _tr_token != _ai_token or _tr_text == "":
+		return
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		LlmService._log("有道翻译请求失败(result=%d http=%d)" % [result, response_code])
+		_translate_failed()
+		return
+	var raw := body.get_string_from_utf8()
+	if _tr_phase == 0:
+		var translated := _parse_youdao_page(raw)
+		if translated != "":
+			_on_translated(translated)
+			return
+		# 整句翻译节点没取到（单词、短词查询）：改用词典 jsonapi
+		_tr_phase = 1
+		var url := YOUDAO_JSON_URL % _tr_text.uri_encode()
+		if _translate_req.request(url) != OK:
+			_translate_failed()
+		return
+	var word_en := _parse_youdao_json(raw)
+	if word_en != "":
+		_on_translated(word_en)
+	else:
+		_translate_failed()
+
+func _parse_youdao_page(html: String) -> String:
+	var re := RegEx.new()
+	if re.compile('<p[^>]*class="trans-content"[^>]*>(.*?)</p>') != OK:
+		return ""
+	var m := re.search(html)
+	if m == null:
+		return ""
+	return _clean_html_text(m.get_string(1))
+
+func _parse_youdao_json(raw: String) -> String:
+	var data = JSON.parse_string(raw)
+	if typeof(data) != TYPE_DICTIONARY:
+		return ""
+	var wt = data.get("web_trans", null)
+	if typeof(wt) != TYPE_DICTIONARY:
+		return ""
+	var arr = wt.get("web-translation", null)
+	if typeof(arr) != TYPE_ARRAY:
+		return ""
+	var q := _tr_text.strip_edges().to_lower()
+	var fallback := ""
+	for entry in arr:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var trans = entry.get("trans", null)
+		if typeof(trans) != TYPE_ARRAY:
+			continue
+		var matched := str(entry.get("key", "")).strip_edges().to_lower() == q
+		for tr in trans:
+			if typeof(tr) != TYPE_DICTIONARY:
+				continue
+			var val := _to_ascii_english(_clean_html_text(str(tr.get("value", ""))))
+			if val == "" or not _has_ascii_letter(val):
+				continue
+			if matched:
+				return val
+			if fallback == "":
+				fallback = val
+		if matched and fallback != "":
+			return fallback
+	return fallback
+
+func _clean_html_text(raw: String) -> String:
+	var s := raw
+	s = s.replace("&amp;", "&")
+	s = s.replace("&quot;", "\"")
+	s = s.replace("&#39;", "'")
+	s = s.replace("&#x27;", "'")
+	s = s.replace("&lt;", "<")
+	s = s.replace("&gt;", ">")
+	s = s.replace("&nbsp;", " ")
+	var re := RegEx.new()
+	if re.compile("<[^>]+>") == OK:
+		s = re.sub(s, "", true)
+	return s.strip_edges()
+
+func _on_translated(english: String) -> void:
+	# 有道有时会把中文标点原样带回来（如 "OK，，，... Hahaha"），统一转成英文标点并清掉残余非 ASCII
+	var en := _to_ascii_english(english)
+	if en == "" or not _has_ascii_letter(en):
+		_translate_failed()
+		return
+	if en.length() > 300:
+		en = en.substr(0, 300)
+	var log_line := "有道翻译：%s -> %s" % [_tr_text, en]
+	LlmService._log(log_line)
+	if "--debug-llm" in OS.get_cmdline_user_args():
+		print("[chat] 有道翻译：%s -> %s" % [_tr_text, en])
+	_start_generation(en, _tr_text)
+
+func _translate_failed() -> void:
+	var t := _tr_text
+	_tr_text = ""
+	LlmService._log("有道翻译失败或未取到结果：%s" % t)
+	if _has_chinese(t):
+		# 翻译不了的中文弹幕不喂给模型，直接给一句英文兜底，避免模型吐中文
+		_ai_active = false
+		_finish_with_fallback(t, "翻译失败")
+	else:
+		_start_generation(_to_ascii_english(t), t)
+
+func _build_prompt(english_text: String) -> String:
+	var short_title := _scene_title().split("·")[0].strip_edges()
+	# 场景标题多为中文，直接省略，避免中文提示词诱导模型说中文
+	if short_title == "" or _has_chinese(short_title):
 		short_title = "White Noise"
-	# 中英双语少样本：玩家说中文就回中文，说英文就回英文，一条不超过 20 字/16 词
+	var safe_input := _to_ascii_english(english_text)
+	if safe_input == "":
+		safe_input = "hello"
+	# 纯英文提示：MobileLLM 是英文预训练模型，只允许输出英文
 	return (
 		"You are a gentle guide in a white noise game, walking with the player. "
-		+ "Reply with ONE short warm sentence in the same language as the player's message. "
-		+ "Chinese: at most 20 characters. English: at most 16 words.\n"
+		+ "Always reply in natural English only. Never use Chinese characters or any other language. "
+		+ "Reply with ONE short warm sentence, at most 14 words, no quotes, no name prefix.\n"
 		+ "Scene: " + short_title + "\n"
 		+ "Player: hello\nGuide: Hi there, welcome to the white noise world.\n"
 		+ "Player: I am tired\nGuide: Take a slow breath and rest for a while.\n"
-		+ "Player: 你好\nGuide: 你好呀，欢迎来到这片声音世界。\n"
-		+ "Player: 今天好累\nGuide: 辛苦了，坐下来听会儿声音吧。\n"
-		+ "Player: " + user_text + "\nGuide:"
+		+ "Player: this place is beautiful\nGuide: It really is. Stay a little longer and enjoy it.\n"
+		+ "Player: " + safe_input + "\nGuide:"
 	)
 
 func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
 	_ai_buf += text
+	# 流式片段里只允许可打印 ASCII；出现中文/全角/乱码先不显示，等结束校验失败后用英文兜底替换
+	for i in _ai_buf.length():
+		var c := _ai_buf.unicode_at(i)
+		if c < 32 or c > 126:
+			return
 	if _ai_label == null:
 		_create_ai_label()
 	if _ai_label != null:
@@ -412,10 +519,10 @@ func _create_ai_label() -> void:
 func _on_finished(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
-	var final_text := text.strip_edges()
+	var final_text := _normalize_reply(text.strip_edges())
 	_ai_active = false
 	_set_status("")
-	if _is_valid_reply(final_text, _user_text):
+	if _is_valid_reply(final_text, _model_text):
 		LlmService._log("模型回复通过校验：%s" % final_text)
 		if "--debug-llm" in OS.get_cmdline_user_args():
 			print("[chat] 模型回复：%s" % final_text)
@@ -450,13 +557,13 @@ func _finish_with_fallback(text: String, _reason: String) -> void:
 	_spawn(reply, true)
 	_set_status("")
 
-## 回复质量校验：中英文都允许；过滤复读、乱码、照抄提示词、残缺标点等 MobileLLM 常见翻车
+## 回复质量校验：只接受纯英文；过滤复读、乱码、照抄提示词、残缺标点等 MobileLLM 常见翻车
 func _is_valid_reply(s: String, user_text: String) -> bool:
 	if s.length() < 2 or s.length() > 96:
 		return false
 	var lower := s.to_lower().strip_edges()
 	var u_lower := user_text.to_lower().strip_edges()
-	if lower == u_lower:
+	if u_lower != "" and lower == u_lower:
 		return false
 	# 模型把提示词标签照抄出来
 	for label in ["user:", "user：", "player:", "player：", "guide:", "guide：", "assistant:", "assistant：",
@@ -469,30 +576,26 @@ func _is_valid_reply(s: String, user_text: String) -> bool:
 		var ex_lower := str(ex).to_lower()
 		if lower == ex_lower or lower.begins_with(ex_lower):
 			return false
-	var cjk := 0
 	var ascii_letter := 0
 	var word_count := 0
 	var in_word := false
-	var weird := 0
 	var max_run := 1
 	var run := 1
 	var prev := -1
 	var prev_alnum := false
 	for i in s.length():
 		var c := s.unicode_at(i)
-		if c < 32 or c == 0x7f:
+		# 只接受可打印 ASCII（32~126），拒绝中文、全角标点、重音乱码、表情等
+		if c < 32 or c > 126:
 			return false
-		var is_cjk := c >= 0x4e00 and c <= 0x9fff
 		var is_letter := (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
 		var is_digit := c >= 48 and c <= 57
-		var is_alnum := is_cjk or is_letter or is_digit
-		if is_cjk:
-			cjk += 1
-		elif is_letter:
+		var is_alnum := is_letter or is_digit
+		if is_letter:
 			ascii_letter += 1
-		if (is_letter or is_digit) and not in_word:
+		if is_alnum and not in_word:
 			word_count += 1
-		in_word = is_letter or is_digit
+		in_word = is_alnum
 		if is_alnum:
 			if prev_alnum and c == prev:
 				run += 1
@@ -505,30 +608,113 @@ func _is_valid_reply(s: String, user_text: String) -> bool:
 		else:
 			prev_alnum = false
 			run = 1
-		if c == 0xfffd or (c >= 0x25a0 and c <= 0x25ff) or (c >= 0x3000 and c <= 0x303f and c != 0x3001 and c != 0x3002):
-			weird += 1
-	# 要么是中文（至少 2 个汉字），要么是英文（至少 2 个字母）
-	if cjk < 2 and ascii_letter < 2:
+	# 只接受英文：至少 2 个字母、至少 2 个单词
+	if ascii_letter < 2 or word_count < 2:
 		return false
 	if max_run >= 3:
 		return false
-	if weird > 1:
-		return false
 	# 一大串没有空格的英文基本是乱码
-	if cjk < 2 and ascii_letter > 18 and word_count < 2:
+	if ascii_letter > 18 and word_count < 2:
 		return false
 	return true
 
-func _is_english(text: String) -> bool:
-	var cjk := 0
-	var letters := 0
+func _has_chinese(text: String) -> bool:
 	for i in text.length():
 		var c := text.unicode_at(i)
-		if c >= 0x4e00 and c <= 0x9fff:
-			cjk += 1
-		elif (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
-			letters += 1
-	return letters > cjk
+		if (c >= 0x4e00 and c <= 0x9fff) or (c >= 0x3400 and c <= 0x4dbf):
+			return true
+	return false
+
+func _has_ascii_letter(text: String) -> bool:
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
+			return true
+	return false
+
+## 把中文/全角标点统一转成英文标点，避免全角符号喂给 MobileLLM 后输出乱码
+func _normalize_punct(text: String) -> String:
+	var out := ""
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c >= 0xff01 and c <= 0xff5e:
+			out += char(c - 0xfee0)  # 全角 ASCII 区 → 半角
+		else:
+			out += char(c)
+	var s := out
+	s = s.replace("……", "...")
+	s = s.replace("——", "-")
+	s = s.replace("。", ".")
+	s = s.replace("、", ",")
+	s = s.replace("…", "...")
+	s = s.replace("—", "-")
+	s = s.replace("–", "-")
+	s = s.replace("“", "\"")
+	s = s.replace("”", "\"")
+	s = s.replace("‘", "'")
+	s = s.replace("’", "'")
+	s = s.replace("【", "[")
+	s = s.replace("】", "]")
+	s = s.replace("《", "\"")
+	s = s.replace("》", "\"")
+	s = s.replace("「", "\"")
+	s = s.replace("」", "\"")
+	s = s.replace("『", "\"")
+	s = s.replace("』", "\"")
+	s = s.replace("～", "~")
+	s = s.replace("·", " ")
+	s = s.replace("　", " ")
+	return s
+
+## 合并连续标点（如 "OK，，，，，，，..." → "OK, ..."），避免模型被异常符号带偏
+func _collapse_punct(s: String) -> String:
+	var out := ""
+	var prev_p := false
+	for i in s.length():
+		var c := s.unicode_at(i)
+		var is_p := c == 44 or c == 46 or c == 59 or c == 58 or c == 33 or c == 63  # , . ; : ! ?
+		if is_p and prev_p:
+			continue
+		out += char(c)
+		prev_p = is_p
+	return out.strip_edges()
+
+## 转成可安全喂给模型的纯英文文本：标点转半角 + 丢弃残余非 ASCII；仍含汉字返回空串
+func _to_ascii_english(text: String) -> String:
+	var s := _normalize_punct(text)
+	if _has_chinese(s):
+		return ""
+	var out := ""
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c >= 32 and c <= 126:
+			out += char(c)
+		elif c == 9 or c == 10 or c == 13:
+			out += " "
+	return _collapse_punct(out.strip_edges())
+
+## 模型回复规范化：允许英文弯引号/破折号转成 ASCII；出现其它非 ASCII（汉字、乱码）直接判废
+func _normalize_reply(s: String) -> String:
+	if _has_chinese(s):
+		return ""
+	var out := ""
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c >= 32 and c <= 126:
+			out += char(c)
+		elif c == 0x2018 or c == 0x2019:
+			out += "'"
+		elif c == 0x201c or c == 0x201d:
+			out += "\""
+		elif c == 0x2013 or c == 0x2014:
+			out += "-"
+		elif c == 0x2026:
+			out += "..."
+		elif c == 9 or c == 10 or c == 13:
+			out += " "
+		else:
+			return ""
+	return _collapse_punct(out.strip_edges())
 
 func _drop_ai_label() -> void:
 	if _ai_label != null and is_instance_valid(_ai_label):
@@ -539,47 +725,12 @@ func _drop_ai_label() -> void:
 	_ai_label = null
 	_ai_item = {}
 
-## 本地兜底话术：玩家说中文回中文，说英文回英文；按关键词选类别，避免连续重复
+## 本地兜底话术：固定英文；中英文关键词都能分类（中文弹幕翻译失败时也能选到合适类别）
 func _pick_fallback(user_text: String) -> String:
-	var english := _is_english(user_text)
-	var key := "generic"
-	var t := user_text.to_lower()
-	if english:
-		if _has_word(t, ["tired", "sleepy", "exhausted", "weary", "rest", "tiring"]):
-			key = "tired"
-		elif _has_word(t, ["sleep", "insomnia", "night", "dream", "bed", "awake"]):
-			key = "sleep"
-		elif _has_word(t, ["sad", "worry", "worried", "anxious", "anxiety", "stress", "stressed", "afraid", "scared", "lonely", "cry", "upset", "lost"]):
-			key = "comfort"
-		elif _has_word(t, ["hello", "hi", "hey", "morning", "evening", "there"]):
-			key = "hello"
-		elif _has_word(t, ["thank", "thanks", "thx"]):
-			key = "thanks"
-		elif _has_word(t, ["beautiful", "pretty", "nice", "love", "like", "amazing", "lovely", "cool"]):
-			key = "pretty"
-		elif _has_word(t, ["exam", "work", "try", "hard", "cheer", "encourage", "fighting"]) or t.contains("keep going"):
-			key = "encourage"
-		elif _has_word(t, ["sound", "music", "audio", "listen", "volume", "preset", "noise", "song"]):
-			key = "sound"
-	else:
-		if _has_any(t, ["累", "困", "疲", "辛苦", "乏"]):
-			key = "tired"
-		elif _has_any(t, ["睡", "失眠", "晚安", "夜", "梦"]):
-			key = "sleep"
-		elif _has_any(t, ["难过", "伤心", "害怕", "怕", "焦虑", "烦", "压力", "哭", "孤单", "孤独"]):
-			key = "comfort"
-		elif _has_any(t, ["你好", "嗨", "hi", "hello", "在吗", "哈喽"]):
-			key = "hello"
-		elif _has_any(t, ["谢谢", "感谢", "多谢"]):
-			key = "thanks"
-		elif _has_any(t, ["好看", "漂亮", "美", "喜欢", "好听"]):
-			key = "pretty"
-		elif _has_any(t, ["加油", "考试", "工作", "努力", "坚持", "打气"]):
-			key = "encourage"
-		elif _has_any(t, ["声音", "音乐", "听", "预设", "调音", "音量", "白噪音"]):
-			key = "sound"
-	var table: Dictionary = FALLBACKS_EN if english else FALLBACKS
-	var pool: Array = table.get(key, table["generic"])
+	var key := _fallback_key(user_text)
+	if key == "generic" and _model_text != "" and _model_text != user_text:
+		key = _fallback_key(_model_text)
+	var pool: Array = FALLBACKS_EN.get(key, FALLBACKS_EN["generic"])
 	var line := ""
 	for attempt in 4:
 		var cand: String = str(pool[randi() % pool.size()])
@@ -588,13 +739,45 @@ func _pick_fallback(user_text: String) -> String:
 			break
 	if line == "":
 		line = str(pool[0])
-	# 中文通用池偶尔带上当前场景名，更有代入感
-	if not english and key == "generic" and randf() < 0.45:
-		var full := _scene_title()
-		if full != "" and not line.contains("「"):
-			line = "「" + full + "」里，" + line
 	_last_fallback = line
 	return line
+
+func _fallback_key(user_text: String) -> String:
+	var key := "generic"
+	var t := user_text.to_lower()
+	if _has_word(t, ["tired", "sleepy", "exhausted", "weary", "rest", "tiring"]):
+		key = "tired"
+	elif _has_word(t, ["sleep", "insomnia", "night", "dream", "bed", "awake"]):
+		key = "sleep"
+	elif _has_word(t, ["sad", "worry", "worried", "anxious", "anxiety", "stress", "stressed", "afraid", "scared", "lonely", "cry", "upset", "lost"]):
+		key = "comfort"
+	elif _has_word(t, ["hello", "hi", "hey", "morning", "evening", "there"]):
+		key = "hello"
+	elif _has_word(t, ["thank", "thanks", "thx"]):
+		key = "thanks"
+	elif _has_word(t, ["beautiful", "pretty", "nice", "love", "like", "amazing", "lovely", "cool"]):
+		key = "pretty"
+	elif _has_word(t, ["exam", "work", "try", "hard", "cheer", "encourage", "fighting"]) or t.contains("keep going"):
+		key = "encourage"
+	elif _has_word(t, ["sound", "music", "audio", "listen", "volume", "preset", "noise", "song"]):
+		key = "sound"
+	elif _has_any(t, ["累", "困", "疲", "辛苦", "乏"]):
+		key = "tired"
+	elif _has_any(t, ["睡", "失眠", "晚安", "夜", "梦"]):
+		key = "sleep"
+	elif _has_any(t, ["难过", "伤心", "害怕", "怕", "焦虑", "烦", "压力", "哭", "孤单", "孤独"]):
+		key = "comfort"
+	elif _has_any(t, ["你好", "嗨", "在吗", "哈喽"]):
+		key = "hello"
+	elif _has_any(t, ["谢谢", "感谢", "多谢"]):
+		key = "thanks"
+	elif _has_any(t, ["好看", "漂亮", "美", "喜欢", "好听"]):
+		key = "pretty"
+	elif _has_any(t, ["加油", "考试", "工作", "努力", "坚持", "打气"]):
+		key = "encourage"
+	elif _has_any(t, ["声音", "音乐", "听", "预设", "调音", "音量", "白噪音"]):
+		key = "sound"
+	return key
 
 func _has_any(text: String, words: Array) -> bool:
 	var lower := text.to_lower()
@@ -626,7 +809,7 @@ func _greet() -> void:
 	if not is_inside_tree() or not _enabled:
 		return
 	var title := _scene_title()
-	var msg := "欢迎来到「%s」，发条弹幕和我聊聊吧。" % title
+	var msg := "Welcome. Send a message and let's chat."
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 场景标题：%s" % title)
 	_spawn(msg, true)
