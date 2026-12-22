@@ -1,6 +1,6 @@
 extends Node
 ## 公共大模型服务（Autoload：LlmService）
-## 组件模式：模型文件不随 APK 打包，玩家需要时从「AI弹幕：下载」按需下载到 user://llm_component/
+## 组件模式：模型文件不随 APK 打包，玩家需要时从「宠物模块：下载」按需下载到 user://llm_component/
 ## 下载完成后启用本地推理；不需要的用户不下载，游戏照常运行
 ## Android：调用 GDExtension LLMEngine（llama.cpp 静态链接，后台线程逐 token 生成）
 ## 其他平台没有原生扩展时直接返回失败，由 npc_chat.gd 改用本地话术兜底
@@ -257,7 +257,7 @@ func start_component_download() -> void:
 	_dl_last_emit = 0.0
 	_dl_running = true
 	_ensure_dl_req()
-	_log("开始下载 AI 弹幕组件（%d 字节，%d 条线路）" % [_comp_total, _dl_urls.size()])
+	_log("开始下载宠物模块（%d 字节，%d 条线路）" % [_comp_total, _dl_urls.size()])
 	_begin_url()
 
 func _begin_url() -> void:
@@ -299,7 +299,7 @@ func _on_dl_completed(result: int, code: int, _headers: PackedStringArray, _body
 			_model_path = dst_abs
 			_dl_last_err = ""
 			component_progress.emit(_comp_total, _comp_total)
-			_log("AI 弹幕组件下载完成：%d 字节" % _comp_total)
+			_log("宠物模块下载完成：%d 字节" % _comp_total)
 			component_finished.emit(true, "")
 			component_changed.emit()
 			return
@@ -341,7 +341,7 @@ func cancel_component_download() -> void:
 	var part := _user_model + ".part"
 	if FileAccess.file_exists(part):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(part))
-	_log("已取消 AI 弹幕组件下载")
+	_log("已取消宠物模块下载")
 
 # ---------- 推理 ----------
 
@@ -350,7 +350,7 @@ func start(prompt: String, max_tokens: int = 28, temp: float = 0.7, top_p: float
 	cancel()
 	_prepare_model()
 	if not _component_ready or _model_path == "" or not FileAccess.file_exists(_model_path):
-		_last_error = "AI 弹幕组件未下载"
+		_last_error = "宠物模块未下载"
 		_log("无法开始生成：" + _last_error)
 		failed.emit(_last_error)
 		return false

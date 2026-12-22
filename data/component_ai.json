@@ -1,7 +1,7 @@
 {
   "components": {
     "ai_danmaku": {
-      "name": "AI 弹幕组件",
+      "name": "宠物模块",
       "model": "Qwen3-0.6B",
       "prompt_format": "qwen3",
       "file": "qwen3-0.6b-q4_k_m.gguf",

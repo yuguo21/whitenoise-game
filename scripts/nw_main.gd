@@ -129,7 +129,7 @@ func _build_world() -> void:
 	texts_layer.font = font
 	texts_layer.items = []
 
-	# 环境低语：影子同伴与整点铃共用（不依赖 AI 弹幕层，组件没下载也能显示）
+	# 环境低语：影子同伴与宠物提醒共用（影子不依赖宠物模块，组件没下载也能显示）
 	ambient = Node.new()
 	ambient.set_script(load("res://scripts/ambient_say.gd"))
 	add_child(ambient)
@@ -145,8 +145,6 @@ func _build_world() -> void:
 	companion.set_script(load("res://scripts/companion.gd"))
 	add_child(companion)
 	companion.setup(player, whisper, ambient, Callable(self, "_ambient_ctx"))
-
-	HourlyBell.rung.connect(_on_hourly_bell)
 
 	cam = Camera2D.new()
 	cam.position = Vector2(player.position.x, 360)
@@ -327,14 +325,16 @@ func _ambient_ctx() -> Dictionary:
 		"seg": str(preset_cn[clampi(seg, 0, preset_cn.size() - 1)]) if not preset_cn.is_empty() else "",
 	}
 
-func _on_ambient_said(text: String) -> void:
-	if whisper == null or player == null:
-		return
-	var at: Vector2 = player.position + Vector2(0, -104)
-	if companion != null and bool(companion.active):
-		at = companion.position + Vector2(0, -100)
-	whisper.show_at(at, text)
-
-func _on_hourly_bell(_h: int, _m: int) -> void:
-	if ambient != null:
-		ambient.ask("bell", _ambient_ctx())
+## 低语结果：影子的话用耳语文字显示在身后；宠物提醒的话走宠物头顶气泡
+func _on_ambient_said(text: String, kind: String) -> void:
+	if kind == "shadow":
+		if whisper == null or player == null:
+			return
+		var at: Vector2 = player.position + Vector2(0, -104)
+		if companion != null and bool(companion.active):
+			at = companion.position + Vector2(0, -100)
+		whisper.show_at(at, text)
+	else:
+		var pet := get_tree().get_first_node_in_group("pet")
+		if pet != null and pet.has_method("say"):
+			pet.say(text)

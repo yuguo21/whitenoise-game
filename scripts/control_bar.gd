@@ -7,6 +7,8 @@ signal lamp_toggled(on: bool)
 signal auto_toggled(on: bool)
 
 const AudioStore := preload("res://scripts/audio_store.gd")
+const PetData := preload("res://scripts/pet_service.gd")
+const PetScript := preload("res://scripts/pet.gd")
 
 const TIMER_STEPS := [0, 5, 15, 30, 60]   # 分钟；0 = 关
 const BTN_H := 34.0
@@ -62,7 +64,8 @@ func _ready() -> void:
 	btn_auto.pressed.connect(_on_auto)
 	btn_tune = _make_btn("调音：开")
 	btn_tune.pressed.connect(_on_tune)
-	btn_ai = _make_btn("AI弹幕：下载")
+	btn_ai = _make_btn("宠物模块：下载")
+	btn_ai.tooltip_text = "下载宠物模块 / 切换宠物（小狗→小猫→小猪→小鹿→关）"
 	btn_ai.pressed.connect(_on_ai_pressed)
 	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune, btn_ai]:
 		box.add_child(b)
@@ -70,11 +73,15 @@ func _ready() -> void:
 	_refresh_auto()
 	_refresh_timer()
 
-	# 弹幕互动层（玩家发弹幕、本地模型回复）：放在调音面板之前，弹幕从面板下方飘过
+	# 宠物对话层（玩家输入消息、宠物头顶气泡回复）：放在调音面板之前
 	chat = Control.new()
 	chat.set_script(load("res://scripts/npc_chat.gd"))
 	chat.size = size
 	add_child(chat)
+
+	# 场景宠物：挂到当前场景根节点（世界坐标层），125 个场景自动生效
+	_spawn_pet()
+	PetService.changed.connect(_on_pet_changed)
 
 	# 公共调音面板（音频一 ~ 音频十）：默认展开，点「调音」按钮收起/展开
 	tune_panel = Control.new()
@@ -97,11 +104,31 @@ func _ready() -> void:
 	dl.progress.connect(_on_dl_progress)
 	dl.finished.connect(_on_dl_finished)
 
-	# AI 弹幕组件：按需下载 / 开关状态
+	# 宠物模块（本地模型组件）：按需下载 / 宠物切换状态
 	LlmService.component_changed.connect(_on_component_changed)
 	LlmService.component_progress.connect(_on_component_progress)
 	LlmService.component_finished.connect(_on_component_finished)
 	_refresh_ai()
+	_sync_module()
+
+## 当前场景的顶层节点（场景根 Node2D），宠物挂在这里才能跟场景一起移动/销毁
+func _scene_root() -> Node:
+	var n: Node = self
+	while n != null and n.get_parent() != null and n.get_parent() != get_tree().root:
+		n = n.get_parent()
+	return n
+
+func _spawn_pet() -> void:
+	var root := _scene_root()
+	if root == null or not (root is Node2D):
+		return
+	if root.get_node_or_null("Pet") != null:
+		return
+	var pt := Node2D.new()
+	pt.name = "Pet"
+	pt.set_script(PetScript)
+	pt.set("host", root)
+	root.add_child(pt)
 
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()
@@ -207,26 +234,43 @@ func _retry_download() -> void:
 	dl_overlay.show_download("下一个场景", dir)
 	dl.start(dir)
 
-# ---------- AI 弹幕组件：按钮 / 按需下载 / 开关 ----------
+# ---------- 宠物模块：按钮 / 按需下载 / 宠物切换 ----------
+
+func _module_ready() -> bool:
+	return LlmService.is_component_ready() or bool(PetService.force_show)
 
 func _refresh_ai() -> void:
 	if btn_ai == null:
 		return
-	if LlmService.is_component_ready():
-		var on: bool = chat != null and chat.visible
-		btn_ai.text = "AI弹幕：开" if on else "AI弹幕：关"
-		btn_ai.add_theme_color_override("font_color", Color(0.60, 0.86, 1.0) if on else Color(0.62, 0.68, 0.76))
-	elif LlmService.is_component_downloading():
-		btn_ai.text = "AI弹幕：下载中"
+	var pid := str(PetService.pet_id)
+	if LlmService.is_component_downloading():
+		btn_ai.text = "宠物模块：下载中"
 		btn_ai.add_theme_color_override("font_color", Color(1.0, 0.78, 0.50))
-	else:
-		btn_ai.text = "AI弹幕：下载"
+	elif not _module_ready():
+		btn_ai.text = "宠物模块：下载"
 		btn_ai.add_theme_color_override("font_color", Color(0.68, 0.82, 0.96))
+	elif pid == "":
+		btn_ai.text = "宠物：关"
+		btn_ai.add_theme_color_override("font_color", Color(0.62, 0.68, 0.76))
+	else:
+		btn_ai.text = "宠物：" + str(PetData.PETS.get(pid, {}).get("name", "宠物"))
+		btn_ai.add_theme_color_override("font_color", Color(0.60, 0.86, 1.0))
+
+## 让对话输入行的可用状态跟宠物模块 / 当前宠物保持一致
+func _sync_module() -> void:
+	if chat != null:
+		var on := _module_ready() and str(PetService.pet_id) != ""
+		chat.set_enabled(on)
+
+func _on_pet_changed() -> void:
+	_sync_module()
+	_refresh_ai()
 
 func _on_ai_pressed() -> void:
-	if LlmService.is_component_ready():
-		if chat != null:
-			chat.set_enabled(not chat.is_enabled())
+	if _module_ready():
+		# 已启用：小狗 → 小猫 → 小猪 → 小鹿 → 关 循环切换
+		PetService.cycle()
+		_sync_module()
 		_refresh_ai()
 		return
 	_dl_mode = "component"
@@ -253,8 +297,7 @@ func _start_component_download() -> void:
 	_refresh_ai()
 
 func _on_component_changed() -> void:
-	if chat != null:
-		chat.set_enabled(LlmService.is_component_ready())
+	_sync_module()
 	_refresh_ai()
 
 func _on_component_progress(done_b: int, total_b: int) -> void:
@@ -278,8 +321,9 @@ func _on_component_finished(ok: bool, msg: String) -> void:
 		dl_overlay.hide_overlay()
 		dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dl_mode = "audio"
-		if chat != null:
-			chat.set_enabled(true)
+		if str(PetService.pet_id) == "":
+			PetService.set_pet("dog")
+		_sync_module()
 		_refresh_ai()
 	else:
 		if dl_overlay.visible:

@@ -1,6 +1,7 @@
 extends Node
-## 环境低语装配器（给 11 个手工场景用）
-## 一次性建好「耳语文字 + 影子同伴 + 整点铃接线」，场景每帧调 sync() 即可
+## 环境低语装配器（给 9 个手工场景用）
+## 一次性建好「耳语文字 + 影子同伴」，场景每帧调 sync() 即可
+## （宠物由 control_bar.gd 自动挂到场景根节点，提醒结果由本装配器转给宠物头顶气泡）
 ## 用法：
 ##   var _rig: Node
 ##   if _rig == null and player != null and not preset_vecs.is_empty():
@@ -40,9 +41,6 @@ func build(host: Node2D, p: Node2D, f: Font, scene_title: String) -> void:
 	host.add_child(companion)
 	companion.setup(player, whisper, ambient, Callable(self, "_ctx"))
 
-	if not HourlyBell.rung.is_connected(_on_bell):
-		HourlyBell.rung.connect(_on_bell)
-
 ## 每帧同步：判断当前路段是否无声，影子跟上来；段名变了就更新上下文
 func sync(seg: int, vec: Array, seg_label: String = "") -> void:
 	if not _built:
@@ -68,14 +66,15 @@ func _ctx() -> Dictionary:
 		"seg": _seg_label,
 	}
 
-func _on_said(text: String) -> void:
-	if whisper == null or player == null:
+func _on_said(text: String, kind: String) -> void:
+	if kind == "shadow":
+		if whisper == null or player == null:
+			return
+		var at: Vector2 = player.position + Vector2(0, -104)
+		if companion != null and bool(companion.active):
+			at = companion.position + Vector2(0, -100)
+		whisper.show_at(at, text)
 		return
-	var at: Vector2 = player.position + Vector2(0, -104)
-	if companion != null and bool(companion.active):
-		at = companion.position + Vector2(0, -100)
-	whisper.show_at(at, text)
-
-func _on_bell(_h: int, _m: int) -> void:
-	if ambient != null:
-		ambient.ask("bell", _ctx())
+	var pet := get_tree().get_first_node_in_group("pet")
+	if pet != null and pet.has_method("say"):
+		pet.say(text)

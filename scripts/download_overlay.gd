@@ -1,5 +1,5 @@
 extends Control
-## 公共下载遮罩：场景音频按需下载 / AI 弹幕组件按需下载 共用
+## 公共下载遮罩：场景音频按需下载 / 宠物模块（本地模型组件）按需下载 共用
 ## 显示进度条、下载确认、取消/重试按钮；由 control_bar.gd 控制显示与填充数据
 
 const PANEL := Rect2(280, 200, 720, 320)
@@ -42,21 +42,21 @@ func show_download(item_title: String, dir: String) -> void:
 func show_component_confirm(model_name: String, size_text: String) -> void:
 	kind = "component"
 	state = "confirm"
-	title = "AI 弹幕组件"
+	title = "宠物模块"
 	dir_name = ""
-	head_text = "下载 AI 弹幕组件？"
-	desc_text = "本地小模型 " + model_name + " · " + size_text + " · 下载后离线运行，不需要可不下载"
-	done_text = "下载完成，正在启用 AI 弹幕…"
+	head_text = "下载宠物模块？"
+	desc_text = "本地小模型 " + model_name + " · " + size_text + " · 下载后宠物陪伴与对话可离线使用，不需要可不下载"
+	done_text = "下载完成，正在启用宠物模块…"
 	_reset_common()
 
 func show_component_download(model_name: String, size_text: String) -> void:
 	kind = "component"
 	state = "downloading"
-	title = "AI 弹幕组件"
+	title = "宠物模块"
 	dir_name = ""
-	head_text = "正在下载 AI 弹幕组件…"
+	head_text = "正在下载宠物模块…"
 	desc_text = "本地小模型 " + model_name + " · " + size_text + " · 只需下载一次，之后离线可用"
-	done_text = "下载完成，正在启用 AI 弹幕…"
+	done_text = "下载完成，正在启用宠物模块…"
 	_reset_common()
 
 func set_progress(done_b: int, total_b: int, done_f: int, total_f: int) -> void:

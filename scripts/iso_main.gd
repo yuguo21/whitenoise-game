@@ -260,7 +260,7 @@ func _process(dt: float) -> void:
 			noise.toggle()
 	else:
 		space_locked = false
-## 环境低语：影子同伴 + 整点铃（懒加载，玩家与音频就绪后装配）
+## 环境低语：影子同伴（懒加载，玩家与音频就绪后装配）
 func _ensure_ambient() -> void:
 	if _rig != null or player == null or preset_vecs.is_empty():
 		return
