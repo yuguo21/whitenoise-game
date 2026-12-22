@@ -220,8 +220,9 @@ Godot 4.7 工程。双击 `运行游戏.bat`（或 `打开编辑器.bat`）即�
 
 全部 125 个场景由 `control_bar.gd` 自动挂载 `SponsorStand`（`scripts/sponsor_stand.gd`）到场景根节点：
 
-- 路的尽头（`player.max_x` 内侧 150 px / 300 px）并排两块立牌，平时只是暗色立牌轮廓；**只有手电光柱照到才显形**，显形后牌面显示收款码，牌子上方显示 `thanks` 感谢语和 `perk` 权益说明（如「赞助满 299 元，可在场景任意位置留下一句话」）。
+- 路的尽头（`player.max_x` 内侧 150 px / 350 px，间距 200 px）并排两块立牌，平时只是暗色立牌轮廓；**只有手电光柱照到才显形**，显形后牌面显示收款码，牌子上方显示 `thanks` 感谢语和 `perk` 权益说明（如「赞助满 299 元，可在场景任意位置留下一句话」）。
 - 文案、牌子名称、收款码图片都在 `data/sponsor.json` 里配：`boards[0].qr` / `boards[1].qr` 默认指向 `res://assets/sponsor/wechat.webp`、`res://assets/sponsor/alipay.webp`。图片不存在时牌面显示「收款码待放置」占位文字，不会伪造二维码。
+- 当前 `assets/sponsor/wechat.webp` / `alipay.webp` 已放入真实收款码（136×136 黑白重绘，牌面白底留 12 px 静区、最近邻采样，手电照到后二维码快速转为全不透明，保证截图可直接解码）；`thanks` 为「感谢赞助，愿每一段夜路都有光。」，`perk` 暂留空。
 - 收款码图片请用 `webp`（或替换 `qr` 路径为其它已导入图片格式）；导出预设的排除过滤里有 `*.png`，放在 `assets/sponsor/` 下的 `webp` 图片会被打进 APK。
 - 调试：`-- --sponsor-cfg:/绝对路径/sponsor.json` 可临时换一份立牌配置预览；`--sponsor-cfg` 仅桌面调试用。
 - 299 元赞助者的话由作者手动加进仓库根目录的 `user_content.json`（`name` 写赞助者署名、`position` 选坐标、可选 `scene` 指定场景），玩家进场景时自动拉取显示。
