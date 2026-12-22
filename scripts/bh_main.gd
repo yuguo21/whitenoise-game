@@ -4,12 +4,12 @@ const Store := preload("res://scripts/text_store.gd")
 ## Black Hole · 夜路
 ## 一个人走在夜晚的公路边，天上有一只巨大的眼睛一直盯着他
 ## 音频逻辑与「Distant Thunder 雨天漫步」完全一样（myNoise 10 图层 A/B 双流 + 预设插值），由走的距离（深度）驱动
-## 手电筒、user_text.json 照字 也和雨天漫步一样
+## 手电筒、user_content.json 照字 也和雨天漫步一样
 
 const WORLD_W := 3600.0
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
+const DATA_PATH := "user_content.json"
 const RELOAD_CHECK := 0.5
 const DEPTH_FROM := 260.0    # 从这里开始算“深入”
 const DEPTH_TO := 3300.0     # 走到这里最深处
@@ -41,7 +41,7 @@ func _ready() -> void:
 	randomize()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -117,10 +117,10 @@ func _build_world() -> void:
 	add_child(cam)
 	cam.make_current()
 
-# ---------- 读 user_text.json ----------
+# ---------- 读 user_content.json ----------
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 
@@ -203,11 +203,11 @@ func _process(dt: float) -> void:
 	if player == null or noise == null:
 		return
 
-	# user_text.json 被改过（存盘）就自动重新读，不用重启游戏
+	# user_content.json 被改过（存盘）就自动重新读，不用重启游戏
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

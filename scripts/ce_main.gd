@@ -4,7 +4,7 @@ const Store := preload("res://scripts/text_store.gd")
 ## Cinematic East · 东方电影（myNoise cinematicEasternSoundscapeGenerator / CINEMATIC）
 ## 一条穿过东方电影场景的路：寂夜山门 → 雪原 → 桃林 → 黄土古道 → 雾中长亭 → 战鼓城关 → 鸟居 → 灯笼宫墙 → 湖上幻舞 → 余烬残阁 → 山灵巨佛 → 双生文化 → 东方帝国 → 天灯归夜
 ## 14 段按叙事重排（方案 B），每段对应 myNoise 的一个预设，走进哪一段就切到那一段的声音
-## 手电筒 + user_text.json 照字 与其他游戏同一套
+## 手电筒 + user_content.json 照字 与其他游戏同一套
 
 const START_X := 120.0
 const SEG_W := 560.0
@@ -12,7 +12,7 @@ const SEG_N := 14
 const WORLD_W := START_X + SEG_W * SEG_N
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
+const DATA_PATH := "user_content.json"
 const RELOAD_CHECK := 0.5
 
 const ORDER_EN := ["Meditation Room", "White", "Pink", "Brown", "Zeroed", "War Drums", "Echoes of Japan",
@@ -48,7 +48,7 @@ func _ready() -> void:
 	randomize()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -126,7 +126,7 @@ func _build_world() -> void:
 	cam.make_current()
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 
@@ -213,7 +213,7 @@ func _process(dt: float) -> void:
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

@@ -9,6 +9,7 @@ signal auto_toggled(on: bool)
 const AudioStore := preload("res://scripts/audio_store.gd")
 const PetData := preload("res://scripts/pet_service.gd")
 const PetScript := preload("res://scripts/pet.gd")
+const SponsorScript := preload("res://scripts/sponsor_stand.gd")
 
 const TIMER_STEPS := [0, 5, 15, 30, 60]   # 分钟；0 = 关
 const BTN_H := 34.0
@@ -83,6 +84,12 @@ func _ready() -> void:
 	_spawn_pet()
 	PetService.changed.connect(_on_pet_changed)
 
+	# 路尽头赞助立牌（手电照到显形）：同样挂到场景根节点，125 个场景自动生效
+	_spawn_sponsor()
+
+	# 每次进入场景都重新获取一次最新 user_content.json；有变化时场景 0.5 秒内自动重读重排
+	ContentService.refresh()
+
 	# 公共调音面板（音频一 ~ 音频十）：默认展开，点「调音」按钮收起/展开
 	tune_panel = Control.new()
 	tune_panel.set_script(load("res://scripts/audio_panel.gd"))
@@ -129,6 +136,18 @@ func _spawn_pet() -> void:
 	pt.set_script(PetScript)
 	pt.set("host", root)
 	root.add_child(pt)
+
+func _spawn_sponsor() -> void:
+	var root := _scene_root()
+	if root == null or not (root is Node2D):
+		return
+	if root.get_node_or_null("SponsorStand") != null:
+		return
+	var st := Node2D.new()
+	st.name = "SponsorStand"
+	st.set_script(SponsorScript)
+	st.set("host", root)
+	root.add_child(st)
 
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()

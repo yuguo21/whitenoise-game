@@ -2,7 +2,7 @@ extends Node2D
 ## 通用叙事场景（方案 B）：一个 myNoise 生成器 = 一个场景
 ## 场景根节点 metadata/cfg 指向 res://data/nw_<id>.json：
 ##   里面同时有 segs（预设顺序 + 中文名）、world（画面主题）、audio（标准 myNoise 配置）
-## 走一段 = 一个预设，场景随段落变色/换景；手电筒 + user_text.json 照字与其他游戏同一套
+## 走一段 = 一个预设，场景随段落变色/换景；手电筒 + user_content.json 照字与其他游戏同一套
 
 const Store := preload("res://scripts/text_store.gd")
 
@@ -10,7 +10,7 @@ const START_X := 120.0
 const SEG_W := 560.0
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
+const DATA_PATH := "user_content.json"
 const RELOAD_CHECK := 0.5
 
 var cfg: Dictionary = {}
@@ -63,7 +63,7 @@ func _ready() -> void:
 	title_txt = "%s · %s" % [str(cfg.get("title", "")), str(cfg.get("title_cn", ""))]
 	seg_n = maxi(1, cfg.get("segs", []).size())
 	world_w = START_X + SEG_W * float(seg_n)
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -159,7 +159,7 @@ func _build_world() -> void:
 	cam.make_current()
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 
@@ -249,7 +249,7 @@ func _process(dt: float) -> void:
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

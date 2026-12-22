@@ -3,13 +3,13 @@ extends Node2D
 const Store := preload("res://scripts/text_store.gd")
 ## 主场景：把天气、音频、画面串起来
 ## 天气是连续量（雨强/风力），音频每个图层按 myNoise 预设插值实时算出来
-## 人物手里有一支手电筒（固定朝前、F 开关），照到 user_text.json 里写的坐标就会显出别人留下的字
+## 人物手里有一支手电筒（固定朝前、F 开关），照到 user_content.json 里写的坐标就会显出别人留下的字
 
 const WORLD_W := 3000.0
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
-const RELOAD_CHECK := 0.5   # 每隔多少秒看一眼 user_text.json 有没有被改过
+const DATA_PATH := "user_content.json"
+const RELOAD_CHECK := 0.5   # 每隔多少秒看一眼 user_content.json 有没有被改过
 
 var player: Node2D
 var cam: Camera2D
@@ -42,7 +42,7 @@ func _ready() -> void:
 	randomize()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -135,10 +135,10 @@ func _build_world() -> void:
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_layer.add_child(flash_rect)
 
-# ---------- 读 user_text.json ----------
+# ---------- 读 user_content.json ----------
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 # ---------- 光照判定 ----------
@@ -232,11 +232,11 @@ func _process(dt: float) -> void:
 	if player == null or noise == null:
 		return
 
-	# user_text.json 被改过（存盘）就自动重新读，不用重启游戏
+	# user_content.json 被改过（存盘）就自动重新读，不用重启游戏
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

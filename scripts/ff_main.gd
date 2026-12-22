@@ -5,7 +5,7 @@ const Store := preload("res://scripts/text_store.gd")
 ## 玩家提着灯，在 B-17 的铝制机身通道里从机头一路走到机尾；
 ## 舷窗外的天色、编队、探照灯、高炮火、沙暴、旧胶片随段落变化
 ## 14 段路按叙事重排（方案 B），每段对应 myNoise 的一个预设，走进哪一段就切到那一段的声音
-## 手电筒 + user_text.json 照字 与其他游戏同一套
+## 手电筒 + user_content.json 照字 与其他游戏同一套
 
 const START_X := 120.0
 const SEG_W := 560.0
@@ -13,7 +13,7 @@ const SEG_N := 14
 const WORLD_W := START_X + SEG_W * SEG_N
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
+const DATA_PATH := "user_content.json"
 const RELOAD_CHECK := 0.5
 
 # 机库屏息 → 暖机 → 起飞 → 云海 → 沙暴 → 驾驶舱 → 飞行堡垒 → 开放弹舱 → 超级堡垒
@@ -49,7 +49,7 @@ func _ready() -> void:
 	randomize()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -128,7 +128,7 @@ func _build_world() -> void:
 	cam.make_current()
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 
@@ -213,11 +213,11 @@ func _process(dt: float) -> void:
 	if player == null or noise == null:
 		return
 
-	# user_text.json 被改过就自动重新读
+	# user_content.json 被改过就自动重新读
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

@@ -4,7 +4,7 @@ const Store := preload("res://scripts/text_store.gd")
 ## Dark Dungeon · 蓝鲸
 ## 幽暗的地牢上空，一只半透明的蓝鲸在游荡、不时张开嘴；路上分 12 段，每段对应 myNoise 的一个预设
 ## 走进哪一段就切到那一段的预设（10 个图层：Rumble → Water Drops），并点亮那一段的火把柱
-## 手电筒 + user_text.json 照字 与其他游戏同一套
+## 手电筒 + user_content.json 照字 与其他游戏同一套
 
 const START_X := 120.0
 const SEG_W := 560.0
@@ -12,7 +12,7 @@ const SEG_N := 12
 const WORLD_W := START_X + SEG_W * SEG_N
 const WORLD_LEFT := -320.0
 const GROUND_Y := 560.0
-const DATA_PATH := "res://user_text.json"
+const DATA_PATH := "user_content.json"
 const RELOAD_CHECK := 0.5
 
 const PRESET_CN := ["冥想室", "白色", "粉色", "棕色", "专注状态", "逃脱", "火把行进", "死路", "黑暗回声", "地窖", "锁链", "深渊"]
@@ -44,7 +44,7 @@ func _ready() -> void:
 	randomize()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
-	msg_mtime = FileAccess.get_modified_time(DATA_PATH)
+	msg_mtime = Store.data_mtime()
 	messages = _load_texts()
 	_build_world()
 	if load_error == "":
@@ -123,7 +123,7 @@ func _build_world() -> void:
 	cam.make_current()
 
 func _load_texts() -> Array:
-	var r: Dictionary = Store.load_texts(DATA_PATH)
+	var r: Dictionary = Store.load_texts(DATA_PATH, scene_file_path.get_file().get_basename())
 	load_error = str(r["error"])
 	return r["items"]
 
@@ -203,11 +203,11 @@ func _process(dt: float) -> void:
 	if player == null or noise == null:
 		return
 
-	# user_text.json 被改过就自动重新读
+	# user_content.json 被改过就自动重新读
 	reload_timer -= dt
 	if reload_timer <= 0.0:
 		reload_timer = RELOAD_CHECK
-		var mt := FileAccess.get_modified_time(DATA_PATH)
+		var mt := Store.data_mtime()
 		if mt != msg_mtime:
 			msg_mtime = mt
 			var fresh := _load_texts()

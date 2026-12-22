@@ -1,0 +1,215 @@
+extends Node2D
+## 路尽头赞助立牌（125 个场景通用，由 control_bar.gd 自动挂到场景根节点）
+## 路的尽头左右并排两块立牌：平时只是暗色立牌轮廓，手电光柱照到才显形：
+##   · 每块牌子照出对应的收款码图片（来自 data/sponsor.json，图片放 assets/sponsor/）
+##   · 牌子上方照出「感谢赞助」和「赞助满 299 元」的权益说明
+## 坐标全部相对路的尽头 player.max_x 计算（右牌在路尽头内侧 150px，左牌再往左 150px）
+## 支持命令行 --sponsor-cfg:<路径> 临时换一份配置（调试预览用）
+
+const CONFIG_PATH := "res://data/sponsor.json"
+const GROUND_Y := 560.0
+const PANEL_W := 112.0
+const PANEL_H := 104.0
+const LEG_H := 18.0
+const QR_SIZE := 84.0
+const INSET_RIGHT := 150.0   # 右立牌中心距路尽头（= 玩家 max_x）
+const GAP := 150.0           # 两块立牌中心间距
+const FADE_SPEED := 7.0
+const HEAD_FONT_SIZE := 15
+const HEAD_LINE_H := 21.0
+const HEAD_MAX_W := 520.0
+const HEAD_BOTTOM := 404.0   # 最下面一行文字的基线（在牌面上方）
+
+const TEXT_COLOR := Color(0.95, 0.92, 0.82)
+const GLOW_COLOR := Color(0.95, 0.86, 0.62, 0.22)
+const DARK_PANEL := Color(0.075, 0.085, 0.105)
+const DARK_EDGE := Color(0.17, 0.20, 0.25)
+const DARK_POST := Color(0.10, 0.11, 0.13)
+
+var host: Node = null
+var player: Node2D = null
+var flashlight: Node2D = null
+var font: SystemFont
+var enabled := true
+var thanks := ""
+var perk := ""
+var boards: Array = []       # 每块: {label, tex, missing, a}
+
+func _ready() -> void:
+	z_index = 0
+	font = SystemFont.new()
+	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
+	font.font_weight = 500
+	_load_config()
+
+func _load_config() -> void:
+	var cfg_path := CONFIG_PATH
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sponsor-cfg:"):
+			cfg_path = a.substr("--sponsor-cfg:".length())
+	if not FileAccess.file_exists(cfg_path):
+		enabled = false
+		visible = false
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(cfg_path))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		enabled = false
+		visible = false
+		return
+	enabled = bool(parsed.get("enabled", true))
+	thanks = str(parsed.get("thanks", ""))
+	perk = str(parsed.get("perk", ""))
+	var arr = parsed.get("boards", [])
+	if typeof(arr) != TYPE_ARRAY:
+		arr = []
+	for i in 2:
+		var b: Dictionary = {}
+		if i < arr.size() and typeof(arr[i]) == TYPE_DICTIONARY:
+			b = arr[i]
+		boards.append({
+			"label": str(b.get("label", "")),
+			"missing": str(b.get("missing", "收款码\n待放置")),
+			"tex": _load_tex(str(b.get("qr", ""))),
+			"a": 0.0,
+		})
+	if not enabled:
+		visible = false
+
+func _load_tex(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	# 开发环境里还没走导入的图片：直接按文件读（打包后走上面的 ResourceLoader 分支）
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
+
+## i=0 左牌，i=1 右牌；都贴在路的尽头内侧
+func _board_x(i: int, end_x: float) -> float:
+	return end_x - INSET_RIGHT - float(1 - i) * GAP
+
+## 光照判定（和 12 个场景主脚本里照字的规则完全一致）
+func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: float) -> float:
+	var d: Vector2 = pos - o
+	var dist := d.length()
+	if dist > beam_range or dist < 0.001:
+		return 0.0
+	var ang := absf(beam_d.angle_to(d))
+	if ang > half:
+		return 0.0
+	var fa := 1.0 - ang / half
+	var fd := clampf(1.0 - dist / beam_range, 0.0, 1.0)
+	return clampf(pow(fa, 0.72) * (0.45 + 0.55 * fd) * 1.9, 0.0, 1.0)
+
+func _process(dt: float) -> void:
+	if not enabled or host == null or not is_instance_valid(host):
+		return
+	if player == null or not is_instance_valid(player):
+		player = host.get("player")
+		flashlight = host.get("flashlight")
+	if player == null or flashlight == null:
+		return
+	var end_x := float(player.max_x)
+	var px := float(player.position.x)
+	# 玩家离路尽头很远（立牌不在视野里）就不算光照，零开销
+	if absf(px - end_x) > 1200.0:
+		return
+	var o: Vector2 = flashlight.beam_origin()
+	var beam_d: Vector2 = flashlight.beam_dir()
+	var beam_half: float = flashlight.beam_half
+	var beam_range: float = flashlight.beam_range
+	var lamp_on := bool(host.get("lamp_on"))
+	var fade_k := 1.0 - exp(-dt * FADE_SPEED)
+	for i in boards.size():
+		var b: Dictionary = boards[i]
+		var target := 0.0
+		if lamp_on:
+			var pos := Vector2(_board_x(i, end_x), GROUND_Y - LEG_H - PANEL_H * 0.5)
+			target = clampf(_illum(pos, o, beam_d, beam_half, beam_range) * 1.2, 0.0, 1.0)
+		b["a"] = lerpf(float(b["a"]), target, fade_k)
+	queue_redraw()
+
+func _draw() -> void:
+	if not enabled or player == null or not is_instance_valid(player) or font == null:
+		return
+	var end_x := float(player.max_x)
+	var max_a := 0.0
+	for i in boards.size():
+		var b: Dictionary = boards[i]
+		var a := clampf(float(b["a"]), 0.0, 1.0)
+		max_a = maxf(max_a, a)
+		_draw_board(_board_x(i, end_x), b, a)
+	if max_a <= 0.01:
+		return
+	var lines: Array = []
+	if thanks != "":
+		lines.append_array(_wrap(thanks))
+	if perk != "":
+		lines.append_array(_wrap(perk))
+	if lines.is_empty():
+		return
+	var cx_mid := end_x - INSET_RIGHT - GAP * 0.5
+	var y := HEAD_BOTTOM - float(lines.size() - 1) * HEAD_LINE_H
+	for ln in lines:
+		var w := font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x
+		var pos := Vector2(cx_mid - w * 0.5, y)
+		draw_string(font, pos + Vector2(0.0, 1.5), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE,
+			Color(GLOW_COLOR.r, GLOW_COLOR.g, GLOW_COLOR.b, GLOW_COLOR.a * max_a))
+		draw_string(font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE,
+			Color(TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b, 0.92 * max_a))
+		y += HEAD_LINE_H
+
+func _draw_board(cx: float, b: Dictionary, a: float) -> void:
+	var top := GROUND_Y - LEG_H - PANEL_H
+	var left := cx - PANEL_W * 0.5
+	# 两条支撑腿 + 牌面剪影：没照到光时只看到暗色立牌，不显示收款码
+	draw_line(Vector2(cx - 34.0, top + PANEL_H - 2.0), Vector2(cx - 38.0, GROUND_Y), DARK_POST, 5.0)
+	draw_line(Vector2(cx + 34.0, top + PANEL_H - 2.0), Vector2(cx + 38.0, GROUND_Y), DARK_POST, 5.0)
+	draw_rect(Rect2(left, top, PANEL_W, PANEL_H), DARK_PANEL, true)
+	draw_rect(Rect2(left, top, PANEL_W, PANEL_H), DARK_EDGE, false, 2.0)
+	if a <= 0.01:
+		return
+	# 照到光：牌面泛暖光 + 收款码白底
+	draw_rect(Rect2(left + 2.0, top + 2.0, PANEL_W - 4.0, PANEL_H - 4.0), Color(0.90, 0.82, 0.60, 0.14 * a), true)
+	var qr_x := cx - QR_SIZE * 0.5
+	var qr_y := top + (PANEL_H - QR_SIZE) * 0.5
+	draw_rect(Rect2(qr_x - 4.0, qr_y - 4.0, QR_SIZE + 8.0, QR_SIZE + 8.0), Color(1.0, 1.0, 1.0, 0.97 * a), true)
+	var tex = b.get("tex")
+	if tex != null:
+		draw_texture_rect(tex, Rect2(qr_x, qr_y, QR_SIZE, QR_SIZE), false, Color(1.0, 1.0, 1.0, a))
+	else:
+		# 还没放收款码图片：给明确占位提示，不伪造二维码
+		var miss_lines := str(b.get("missing", "收款码\n待放置")).split("\n")
+		var my := qr_y + QR_SIZE * 0.5 - float(miss_lines.size() - 1) * 8.0
+		for ml in miss_lines:
+			var mw := font.get_string_size(ml, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			draw_string(font, Vector2(cx - mw * 0.5, my), ml, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.18, 0.18, 0.20, a))
+			my += 16.0
+	# 牌子名称（写在牌面上方）
+	var label := str(b.get("label", ""))
+	if label != "":
+		var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, Vector2(cx - lw * 0.5, top - 6.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
+			Color(0.92, 0.85, 0.66, 0.95 * a))
+
+## 按最大宽度逐字折行（中文没有空格）
+func _wrap(text: String) -> Array:
+	var lines: Array = []
+	for para in text.replace("\r", "").split("\n"):
+		var cur := ""
+		for i in para.length():
+			var ch := para[i]
+			var trial := cur + ch
+			if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x > HEAD_MAX_W:
+				lines.append(cur)
+				cur = ch
+			else:
+				cur = trial
+		if cur != "":
+			lines.append(cur)
+	return lines

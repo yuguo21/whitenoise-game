@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "thanks": "感谢你的赞助，让这条夜路一直亮着。",
+  "perk": "赞助满 299 元，可在场景任意位置留下一句话。",
+  "boards": [
+    {
+      "label": "微信赞助",
+      "qr": "res://assets/sponsor/wechat.webp",
+      "missing": "微信收款码\n待放置"
+    },
+    {
+      "label": "支付宝赞助",
+      "qr": "res://assets/sponsor/alipay.webp",
+      "missing": "支付宝收款码\n待放置"
+    }
+  ]
+}
