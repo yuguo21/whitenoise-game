@@ -1,7 +1,6 @@
 extends Control
-## 开始菜单：黑底纯文字列表，选一个声音世界进去
-## 双击（或双击屏幕 / Enter / 空格）进入；单击后按住上下拖动可以滑动列表（鼠标 / 单指触摸都行）
-## ↑ ↓ / W S 选择，Esc 退出
+## 白夜行 · 开始菜单：夜色、月光与缓慢流动的萤火，选一个声音世界走进去
+## 手机端：轻点两下进入，按住列表上下滑动；桌面端仍兼容键盘与鼠标操作
 ## 轻量版 APK：未内置音频的场景在进入前先自动下载该场景的音频包（显示进度遮罩，可取消/重试）
 
 const AudioStore := preload("res://scripts/audio_store.gd")
@@ -64,12 +63,12 @@ const ITEMS := [
 	},
 ]
 
-const ITEM_X := 300.0
-const ITEM_W := 680.0
-const ITEM_H := 48.0
-const ITEM_GAP := 50.0
-const LIST_TOP := 228.0
-const LIST_H := 400.0
+const ITEM_X := 252.0
+const ITEM_W := 776.0
+const ITEM_H := 58.0
+const ITEM_GAP := 72.0
+const LIST_TOP := 240.0
+const LIST_H := 360.0
 const DRAG_THRESH := 8.0
 const TAP_MS := 500
 
@@ -77,6 +76,15 @@ var sel := 0
 var scroll := 0.0
 var max_scroll := 0.0
 var font: SystemFont
+var title_font: SystemFont
+var _bg_tex: GradientTexture2D
+var _glow_tex: GradientTexture2D
+var _stars: Array = []
+var _fireflies: Array = []
+var _hint_style: StyleBoxFlat
+var _track_style: StyleBoxFlat
+var _thumb_style: StyleBoxFlat
+var anim_t := 0.0
 var list_view: Control
 var _hover := -1
 var items: Array = []
@@ -103,6 +111,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
+	title_font = SystemFont.new()
+	title_font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
+	title_font.font_weight = 600
+	_build_ambient()
 
 	# 列表区：独立子 Control，负责裁剪，自带裁剪绘制脚本
 	list_view = Control.new()
@@ -111,6 +123,7 @@ func _ready() -> void:
 	list_view.size = Vector2(1280, LIST_H)
 	list_view.clip_contents = true
 	list_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list_view.modulate.a = 0.0
 	add_child(list_view)
 	list_view.font = font
 	# 手工做的 11 个 + data/nw_index.json 里其余全部生成器（每个生成器一个场景）
@@ -161,7 +174,87 @@ func _ready() -> void:
 			img.save_png(ProjectSettings.globalize_path("res://" + a.split(":")[1]))
 			get_tree().quit()
 
+func _build_ambient() -> void:
+	# 柔和的竖向夜色渐变（上蓝下暖），比纯黑底更有呼吸感
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([
+		Color(0.052, 0.086, 0.149),
+		Color(0.040, 0.063, 0.110),
+		Color(0.043, 0.047, 0.078),
+	])
+	grad.offsets = PackedFloat32Array([0.0, 0.56, 1.0])
+	_bg_tex = GradientTexture2D.new()
+	_bg_tex.gradient = grad
+	_bg_tex.width = 8
+	_bg_tex.height = 256
+	_bg_tex.fill_from = Vector2(0.0, 0.0)
+	_bg_tex.fill_to = Vector2(0.0, 1.0)
+
+	# 柔和的径向光晕，避免一圈圈透明圆叠加产生色带
+	var gg := Gradient.new()
+	gg.offsets = PackedFloat32Array([0.0, 0.22, 0.55, 0.82, 1.0])
+	gg.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.46),
+		Color(1.0, 1.0, 1.0, 0.15),
+		Color(1.0, 1.0, 1.0, 0.035),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	_glow_tex = GradientTexture2D.new()
+	_glow_tex.gradient = gg
+	_glow_tex.width = 256
+	_glow_tex.height = 256
+	_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	_glow_tex.fill_from = Vector2(0.5, 0.5)
+	_glow_tex.fill_to = Vector2(1.0, 0.5)
+
+	# 固定种子：每次打开都是同一片夜空，不会闪烁跳位
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261222
+	for i in 34:
+		_stars.append({
+			"pos": Vector2(rng.randf_range(28.0, 1252.0), rng.randf_range(22.0, 580.0)),
+			"r": rng.randf_range(0.7, 1.8),
+			"base": rng.randf_range(0.10, 0.30),
+			"amp": rng.randf_range(0.08, 0.24),
+			"speed": rng.randf_range(0.35, 1.1),
+			"phase": rng.randf_range(0.0, TAU),
+			"warm": rng.randf() < 0.3,
+		})
+	for i in 11:
+		var left := i % 2 == 0
+		_fireflies.append({
+			"pos": Vector2(
+				rng.randf_range(42.0, 214.0) if left else rng.randf_range(1066.0, 1238.0),
+				rng.randf_range(128.0, 655.0)
+			),
+			"rx": rng.randf_range(10.0, 26.0),
+			"ry": rng.randf_range(8.0, 20.0),
+			"speed": rng.randf_range(0.22, 0.48),
+			"phase": rng.randf_range(0.0, TAU),
+			"size": rng.randf_range(2.2, 3.8),
+		})
+
+	_hint_style = StyleBoxFlat.new()
+	_hint_style.bg_color = Color(0.08, 0.11, 0.17, 0.0)
+	_hint_style.border_color = Color(0.96, 0.86, 0.70, 0.0)
+	_hint_style.set_border_width_all(1)
+	_hint_style.set_corner_radius_all(17)
+	_hint_style.anti_aliasing = true
+	_track_style = StyleBoxFlat.new()
+	_track_style.bg_color = Color(0.55, 0.66, 0.82, 0.0)
+	_track_style.set_corner_radius_all(3)
+	_thumb_style = StyleBoxFlat.new()
+	_thumb_style.bg_color = Color(0.95, 0.81, 0.58, 0.0)
+	_thumb_style.set_corner_radius_all(3)
+
 func _process(dt: float) -> void:
+	anim_t += dt
+	var rv := clampf(anim_t / 0.9, 0.0, 1.0)
+	rv = rv * rv * (3.0 - 2.0 * rv)
+	if list_view != null:
+		list_view.modulate.a = rv
+	queue_redraw()
 	# 松手后的惯性滑动
 	if not _pressed and absf(_vscroll) > 4.0:
 		var before := scroll
@@ -443,41 +536,133 @@ func _input(event: InputEvent) -> void:
 					sel = hit
 				_sync()
 
+func _draw_glow(center: Vector2, radius: float, color: Color) -> void:
+	if _glow_tex != null:
+		draw_texture_rect(_glow_tex, Rect2(center.x - radius, center.y - radius, radius * 2.0, radius * 2.0), false, color)
+
+func _draw_sky(rv: float, t: float) -> void:
+	# 月亮与柔和光晕
+	var moon := Vector2(1046.0, 122.0)
+	_draw_glow(moon, 170.0, Color(0.96, 0.89, 0.76, 0.20 * rv))
+	_draw_glow(moon, 80.0, Color(0.97, 0.90, 0.76, 0.25 * rv))
+	draw_circle(moon, 27.0, Color(0.94, 0.90, 0.80, 0.88 * rv))
+	draw_circle(moon + Vector2(-8.0, -7.0), 10.0, Color(1.0, 0.97, 0.90, 0.20 * rv))
+
+	# 缓慢明灭的星点
+	for st in _stars:
+		var tw := sin(t * float(st["speed"]) + float(st["phase"]))
+		var a := clampf(float(st["base"]) + tw * float(st["amp"]), 0.03, 0.62) * rv
+		var col := Color(0.96, 0.88, 0.72, a) if bool(st["warm"]) else Color(0.80, 0.88, 0.99, a)
+		draw_circle(st["pos"], float(st["r"]), col)
+
+	# 标题背后缓慢呼吸的暖光
+	var breath := 0.82 + 0.18 * sin(t * 0.75)
+	_draw_glow(Vector2(640.0, 140.0), 360.0, Color(0.95, 0.78, 0.54, 0.22 * rv * breath))
+
+func _draw_hills(rv: float) -> void:
+	var far := PackedVector2Array()
+	far.append(Vector2(0.0, 720.0))
+	for x in range(0, 1281, 32):
+		var y := 632.0 + sin(float(x) * 0.0042 + 0.4) * 15.0 + sin(float(x) * 0.011) * 5.0
+		far.append(Vector2(float(x), y))
+	far.append(Vector2(1280.0, 720.0))
+	draw_colored_polygon(far, Color(0.062, 0.090, 0.132, 0.55 * rv))
+
+	var near := PackedVector2Array()
+	near.append(Vector2(0.0, 720.0))
+	for x in range(0, 1281, 32):
+		var y := 676.0 + sin(float(x) * 0.0035 + 2.2) * 11.0 + sin(float(x) * 0.009 + 1.0) * 4.0
+		near.append(Vector2(float(x), y))
+	near.append(Vector2(1280.0, 720.0))
+	draw_colored_polygon(near, Color(0.038, 0.055, 0.086, 0.80 * rv))
+
+func _draw_fireflies(rv: float, t: float) -> void:
+	for ff in _fireflies:
+		var sp := float(ff["speed"])
+		var ph := float(ff["phase"])
+		var pos: Vector2 = ff["pos"] + Vector2(
+			sin(t * sp + ph) * float(ff["rx"]),
+			cos(t * sp * 0.82 + ph * 1.4) * float(ff["ry"])
+		)
+		var pulse := 0.55 + 0.45 * sin(t * sp * 2.1 + ph)
+		var size := float(ff["size"])
+		var warm := Color(0.99, 0.86, 0.58)
+		draw_circle(pos, size * 4.2, Color(warm.r, warm.g, warm.b, (0.030 + 0.030 * pulse) * rv))
+		draw_circle(pos, size * 2.0, Color(warm.r, warm.g, warm.b, (0.09 + 0.06 * pulse) * rv))
+		draw_circle(pos, size, Color(1.0, 0.92, 0.72, (0.46 + 0.34 * pulse) * rv))
+
+func _draw_title(rv: float, t: float) -> void:
+	var chars: Array = []
+	var total_w := 0.0
+	var size := 64
+	var spacing := 18.0
+	for ch in "白夜行":
+		var w := title_font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		chars.append([ch, w])
+		total_w += w
+	total_w += spacing * float(chars.size() - 1)
+	var x := (1280.0 - total_w) * 0.5
+	var y := 155.0 + sin(t * 0.72) * 1.5
+	for cd in chars:
+		for off in [Vector2(-1.5, 0.0), Vector2(1.5, 0.0), Vector2(0.0, 2.5)]:
+			draw_string(title_font, Vector2(x + off.x, y + off.y), str(cd[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+				Color(0.97, 0.82, 0.58, 0.075 * rv))
+		draw_string(title_font, Vector2(x, y), str(cd[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+			Color(0.97, 0.945, 0.88, rv))
+		x += float(cd[1]) + spacing
+
+	# 标题下的细线与小光点
+	var shimmer := 0.78 + 0.22 * sin(t * 0.9 + 0.8)
+	var orn := Color(0.95, 0.80, 0.56, 0.30 * rv * shimmer)
+	draw_line(Vector2(640.0 - 116.0, 184.0), Vector2(640.0 - 26.0, 184.0), orn, 1.0, true)
+	draw_line(Vector2(640.0 + 26.0, 184.0), Vector2(640.0 + 116.0, 184.0), orn, 1.0, true)
+	draw_circle(Vector2(640.0, 184.0), 2.4, Color(0.98, 0.85, 0.61, 0.55 * rv * shimmer))
+
+	# 温柔的一句
+	var sub := "夜色很轻，选一处想去的地方，让声音陪你慢慢走。"
+	var sfs := 16
+	var sw := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+	var s_alpha := rv * (0.78 + 0.06 * sin(t * 0.85 + 0.4))
+	draw_string(font, Vector2((1280.0 - sw) * 0.5, 218.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs,
+		Color(0.72, 0.80, 0.90, s_alpha))
+
 func _draw() -> void:
-	# 底色：近黑，微微偏蓝
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.024, 0.028, 0.040))
+	var rv := clampf(anim_t / 0.9, 0.0, 1.0)
+	rv = rv * rv * (3.0 - 2.0 * rv)
+	var t := anim_t
 
-	# 标题
-	var tw := font.get_string_size("白噪音 · 小游戏", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-	draw_string(font, Vector2((1280.0 - tw) * 0.5, 170.0), "白噪音 · 小游戏", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.90, 0.94, 0.98))
-	var sub := "声音都是白噪音的切片 —— 选一个世界走进去"
-	var sw := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	draw_string(font, Vector2((1280.0 - sw) * 0.5, 204.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.45, 0.52, 0.60))
+	if _bg_tex != null:
+		draw_texture_rect(_bg_tex, Rect2(0.0, 0.0, 1280.0, 720.0), false)
+	else:
+		draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), Color(0.04, 0.06, 0.10, 1.0))
 
-	# 分割线
-	draw_line(Vector2(400, 222), Vector2(880, 222), Color(0.18, 0.22, 0.28), 1.0)
+	_draw_sky(rv, t)
+	_draw_hills(rv)
+	_draw_fireflies(rv, t)
+	_draw_title(rv, t)
 
-	# 列表上下渐隐，提示还有更多
-	var top_a := clampf(1.0 - scroll / 20.0, 0.0, 1.0)
-	var bot_a := clampf(1.0 - (max_scroll - scroll) / 20.0, 0.0, 1.0)
-	if top_a < 1.0:
-		draw_rect(Rect2(0, LIST_TOP, 1280, 30), Color(0.024, 0.028, 0.040, 0.55 * top_a))
-	if bot_a < 1.0:
-		draw_rect(Rect2(0, LIST_TOP + LIST_H - 30, 1280, 30), Color(0.024, 0.028, 0.040, 0.55 * bot_a))
-
-	# 右侧滚动条
+	# 右侧细滚动条
 	if max_scroll > 0.0:
 		var sx := ITEM_X + ITEM_W + 16.0
-		draw_rect(Rect2(sx, LIST_TOP, 4, LIST_H), Color(0.12, 0.15, 0.19, 0.9))
-		var thumb_h := maxf(40.0, LIST_H * LIST_H / (LIST_H + max_scroll))
-		var thumb_y := LIST_TOP + (scroll / max_scroll) * (LIST_H - thumb_h)
-		draw_rect(Rect2(sx, thumb_y, 4, thumb_h), Color(0.42, 0.72, 0.95, 0.85))
-		var up_a := 0.9 if scroll > 1.0 else 0.25
-		var dn_a := 0.9 if scroll < max_scroll - 1.0 else 0.25
-		draw_string(font, Vector2(sx - 6, LIST_TOP - 8), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.42, 0.72, 0.95, up_a))
-		draw_string(font, Vector2(sx - 6, LIST_TOP + LIST_H + 16), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.42, 0.72, 0.95, dn_a))
+		var track_y := LIST_TOP + 6.0
+		var track_h := LIST_H - 12.0
+		_track_style.bg_color.a = 0.09 * rv
+		_thumb_style.bg_color.a = 0.58 * rv
+		draw_style_box(_track_style, Rect2(sx, track_y, 4.0, track_h))
+		var thumb_h := maxf(44.0, track_h * LIST_H / (LIST_H + max_scroll))
+		var thumb_y := track_y + (scroll / max_scroll) * (track_h - thumb_h)
+		draw_style_box(_thumb_style, Rect2(sx, thumb_y, 4.0, thumb_h))
 
-	# 底部操作提示
-	var hint := "双击进入    按住上下拖动可滑动列表    ↑ ↓ 或 W/S 选择    Enter / 空格 进入    Esc 退出"
+	# 底部操作提示：以手机 App 为主
+	var hint := "轻点两下进入   ·   按住上下滑动"
 	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_string(font, Vector2((1280.0 - hw) * 0.5, 680.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.45, 0.52, 0.60))
+	var pw := hw + 44.0
+	var ph := 34.0
+	var px := (1280.0 - pw) * 0.5
+	var py := 650.0
+	_hint_style.bg_color = Color(0.08, 0.11, 0.17, 0.66 * rv)
+	_hint_style.border_color = Color(0.96, 0.86, 0.70, 0.14 * rv)
+	draw_style_box(_hint_style, Rect2(px, py, pw, ph))
+	var hint_a := rv * (0.82 + 0.05 * sin(t * 0.8 + 1.2))
+	draw_string(font, Vector2(px + 22.0, py + 22.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+		Color(0.73, 0.78, 0.86, hint_a))
