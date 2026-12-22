@@ -114,6 +114,8 @@ var _ai_token := 0
 var _status_hold := 0.0
 
 var _last_fallback := ""
+var _cry_emitted := false
+var _cry_from_ai := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -317,6 +319,8 @@ func _submit() -> void:
 func _send_text(text: String) -> void:
 	_user_text = text
 	_model_text = ""
+	_cry_emitted = false
+	_cry_from_ai = false
 	# 上一轮还在生成就先停掉，按最新一条消息回复
 	if LlmService.is_busy():
 		LlmService.cancel()
@@ -365,6 +369,17 @@ func _build_prompt(user_text: String) -> String:
 			str(info.get("prompt_zh", "你是白噪音小游戏里陪着玩家的宠物"))
 			+ "。用中文回一句话，最多 20 个字，温暖具体，符合你的性格，别复述玩家原话，别加引号，别自称名字，别用表情符号。"
 		)
+		# 叫声规则：由模型根据玩家这句话的内容决定叫不叫；想叫就在回复开头写出叫声词
+		var cry_rule := str(info.get("cry_rule", ""))
+		if cry_rule != "":
+			sys_prompt += "\n规则：" + cry_rule + "\n"
+			var examples = info.get("cry_examples", [])
+			if typeof(examples) == TYPE_ARRAY:
+				var idx := 1
+				for ex in examples:
+					if typeof(ex) == TYPE_ARRAY and ex.size() >= 2:
+						sys_prompt += "例%d 玩家：%s → %s\n" % [idx, str(ex[0]), str(ex[1])]
+						idx += 1
 		user_part = "场景：" + short_title + "\n玩家对" + pname + "说：" + user_text
 	else:
 		sys_prompt = (
@@ -372,6 +387,9 @@ func _build_prompt(user_text: String) -> String:
 			+ " Reply with one short warm English sentence, at most 14 words. "
 			+ "Stay in character. No quotes, no name, no emoji. Do not repeat the player's words."
 		)
+		var en_rule := str(info.get("cry_rule_en", ""))
+		if en_rule != "":
+			sys_prompt += " Sound rule: " + en_rule + " If you call, start with '" + str(info.get("cry_word_en", "")) + "' then your sentence."
 		user_part = "Scene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + user_text
 	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
 	return (
@@ -384,6 +402,7 @@ func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
 	_ai_buf += text
+	_check_ai_cry(_visible_text(_ai_buf))
 	# 不限语种，只挡控制符与对话模板标记
 	for i in _ai_buf.length():
 		if _ai_buf.unicode_at(i) < 32:
@@ -397,6 +416,7 @@ func _on_chunk(text: String) -> void:
 func _on_finished(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
+	_check_ai_cry(_visible_text(text))
 	var final_text := _normalize_reply(text.strip_edges())
 	_ai_active = false
 	_set_status("")
@@ -424,6 +444,8 @@ func _on_failed(reason: String) -> void:
 
 func _finish_with_fallback(text: String, _reason: String) -> void:
 	_ai_active = false
+	if not _cry_emitted and (_cry_from_ai or _fallback_wants_cry(text)):
+		_emit_cry()
 	var reply := _pick_fallback(text)
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_finish"):
@@ -663,3 +685,78 @@ func _set_status(text: String, hold: float = 0.0) -> void:
 		_edit.placeholder_text = text if text != "" else PLACEHOLDER
 	if _btn != null:
 		_btn.text = "…" if text != "" else "发送"
+
+# ---------- 宠物叫声：AI 决定是否叫 + 真实录音回放 ----------
+
+## 去掉模型输出里的思考块，只保留玩家能看到/用于判定的正文
+func _visible_text(text: String) -> String:
+	var close_tag := "<" + "/think>"
+	var pos := text.rfind(close_tag)
+	if pos >= 0:
+		return text.substr(pos + close_tag.length())
+	if text.contains("<" + "think"):
+		return ""
+	return text
+
+## 模型回复开头是否带了该宠物的叫声词（如 汪！/喵～/哼唧！/呦呦～）
+func _starts_with_cry(text: String, info: Dictionary) -> bool:
+	var starts = info.get("cry_starts", [])
+	if typeof(starts) != TYPE_ARRAY:
+		return false
+	var s := _trim_lead_deco(text).to_lower()
+	if s == "":
+		return false
+	for w in starts:
+		var ws := str(w).to_lower()
+		if ws != "" and s.begins_with(ws):
+			return true
+	return false
+
+func _trim_lead_deco(text: String) -> String:
+	var s := text.strip_edges()
+	while s.length() > 0:
+		var c := s.unicode_at(0)
+		var ch := s.substr(0, 1)
+		if c <= 32 or c == 0x3000 or ch in ["“", "”", "\"", "'", "‘", "’", "「", "」", "『", "』", "【", "】", "(", ")", "（", "）", "[", "]", "，", "。", "！", "？", ",", ".", "!", "?", ":", "：", ";", "；", "~", "～", "-", "—", "…"]:
+			s = s.substr(1)
+		else:
+			break
+	return s
+
+func _check_ai_cry(visible_text: String) -> void:
+	if _cry_emitted or not _enabled:
+		return
+	var info: Dictionary = PetData.PETS.get(str(PetService.pet_id), {})
+	if _starts_with_cry(visible_text, info):
+		_cry_from_ai = true
+		_cry_emitted = true
+		if "--debug-pet" in OS.get_cmdline_user_args():
+			print("[chat] AI 决定让%s叫一声" % str(info.get("name", "宠物")))
+		_emit_cry()
+
+func _emit_cry() -> void:
+	var pet := _pet()
+	if pet != null and pet.has_method("play_cry"):
+		pet.play_cry()
+
+## 模型不可用/回复校验失败时的本地兜底：玩家明确让它叫，或命中各自的叫点关键词
+func _fallback_wants_cry(user_text: String) -> bool:
+	var t := user_text.to_lower()
+	if _has_any(t, ["叫一声", "叫一下", "叫叫", "来一声", "学叫", "叫声", "汪", "喵", "哼唧", "呦"]):
+		return true
+	if _has_any(t, ["累", "困", "难过", "伤心", "失眠", "压力", "哭", "烦", "害怕", "孤单"]):
+		return false
+	match str(PetService.pet_id):
+		"dog":
+			return _has_any(t, ["小狗", "你好", "嗨", "哈喽", "在吗", "早安", "早上好", "晚上好", "晚安", "谢谢", "可爱", "乖", "棒", "开心", "高兴", "喜欢"]) \
+				or _has_word(t, ["hi", "hello", "hey", "good", "great", "happy", "thanks", "thank"])
+		"cat":
+			return _has_any(t, ["可爱", "乖", "漂亮", "好看", "喜欢", "爱你", "在吗"]) \
+				or _has_word(t, ["cute", "pretty", "love", "like", "meow"])
+		"pig":
+			return _has_any(t, ["吃", "饿", "饭", "零食", "夜宵", "好吃", "肚子"]) \
+				or _has_word(t, ["eat", "food", "hungry", "snack", "dinner", "lunch"])
+		"deer":
+			return _has_any(t, ["你好", "嗨", "在吗", "谢谢", "晚安", "再见", "早安", "早上好", "辛苦"]) \
+				or _has_word(t, ["hello", "hi", "hey", "thanks", "thank", "goodnight", "bye", "morning"])
+	return false

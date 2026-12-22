@@ -20,6 +20,7 @@ var host: Node = null
 var player: Node2D = null
 var kind := "dog"
 var bubble: Node2D = null
+var _voice: AudioStreamPlayer = null
 var _amb: Node = null
 
 # 位置与姿态
@@ -68,6 +69,10 @@ func _ready() -> void:
 	bubble.set_script(BubbleScript)
 	add_child(bubble)
 	bubble.position = Vector2(0.0, float(HEAD_Y.get(kind, -36.0)))
+	_voice = AudioStreamPlayer.new()
+	_voice.name = "Voice"
+	_voice.bus = "Master"
+	add_child(_voice)
 	PetService.changed.connect(_on_service_changed)
 	PetService.remind_due.connect(_on_remind_due)
 	_apply_kind(str(PetService.pet_id) if str(PetService.pet_id) != "" else "dog")
@@ -81,6 +86,7 @@ func _active() -> bool:
 
 func _apply_kind(id: String) -> void:
 	kind = id if PetData.PETS.has(id) else "dog"
+	_load_voice(kind)
 	z_index = 0 if kind == "cat" else 1        # 小猫躲在背景一侧（玩家身后）观察
 	if bubble != null:
 		bubble.position = Vector2(0.0, float(HEAD_Y.get(kind, -36.0)))
@@ -114,6 +120,35 @@ func _on_service_changed() -> void:
 	visible = on
 	if not on and bubble != null:
 		bubble.hide_now()
+
+## 加载当前宠物的真实叫声（四种宠物各一段 mp3，随包打进 APK）
+func _load_voice(id: String) -> void:
+	if _voice == null:
+		return
+	_voice.stop()
+	var path := "res://assets/pet/%s.mp3" % id
+	var st: AudioStream = null
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is AudioStream:
+			st = res
+	# 开发环境尚未走资源导入时直接按文件读
+	if st == null and FileAccess.file_exists(path):
+		var mp3 := AudioStreamMP3.new()
+		mp3.data = FileAccess.get_file_as_bytes(path)
+		st = mp3
+	_voice.stream = st
+	var info: Dictionary = PetData.PETS.get(id, {})
+	_voice.volume_db = float(info.get("cry_db", 0.0))
+
+## 让宠物真实地叫一声：玩家发消息时由 AI 根据内容决定是否调用；定时提醒到点也一定调用
+func play_cry() -> void:
+	if not _active() or _voice == null or _voice.stream == null:
+		return
+	_voice.stop()
+	_voice.play()
+	if "--debug-pet" in OS.get_cmdline_user_args():
+		print("[pet] 叫声触发：%s" % kind)
 
 func _min_x() -> float:
 	if player == null:
@@ -211,6 +246,8 @@ func _on_remind_due(id: String) -> void:
 	if not is_inside_tree() or not _active() or id != kind:
 		return
 	PetService.mark_reminded()
+	# 到了定时提醒的时间，宠物先叫一声，再开口提醒玩家
+	play_cry()
 	_ensure_ambient()
 	if _amb != null and bool(_amb.ask(kind, _ctx())):
 		return
