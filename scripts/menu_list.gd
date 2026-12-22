@@ -94,11 +94,23 @@ func _draw() -> void:
 		var dir := AudioStore.dir_for_scene(sc)
 		if dir != "" and not AudioStore.is_bundled(dir):
 			if AudioStore.is_ready(dir):
-				draw_string(font, Vector2(r.position.x + r.size.x - 118.0, r.position.y + 34.0), "已下载",
+				draw_string(font, Vector2(r.position.x + r.size.x - 148.0, r.position.y + 34.0), "已下载",
 					HORIZONTAL_ALIGNMENT_RIGHT, 70, 12, Color(0.57, 0.82, 0.66, 0.92))
 			else:
-				draw_string(font, Vector2(r.position.x + r.size.x - 118.0, r.position.y + 34.0), "需下载",
+				draw_string(font, Vector2(r.position.x + r.size.x - 148.0, r.position.y + 34.0), "需下载",
 					HORIZONTAL_ALIGNMENT_RIGHT, 70, 12, Color(0.62, 0.76, 0.93, 0.88))
+
+		# 收藏星标（点星标只切换收藏，不会进入场景）
+		var fav := FavoritesService.is_fav(sc)
+		var star := "★" if fav else "☆"
+		var star_sz := 22
+		var sw := font.get_string_size(star, HORIZONTAL_ALIGNMENT_LEFT, -1, star_sz).x
+		var star_cx := r.position.x + r.size.x - 56.0
+		var star_col := Color(0.98, 0.83, 0.55, 0.95) if fav else Color(0.62, 0.71, 0.83, 0.55)
+		if hov or act:
+			star_col.a = minf(1.0, star_col.a + 0.25)
+		draw_string(font, Vector2(star_cx - sw * 0.5, r.position.y + 36.0), star,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, star_sz, star_col)
 
 		# 选中时的柔和右箭头
 		if act:

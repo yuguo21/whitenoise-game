@@ -71,6 +71,7 @@ const LIST_TOP := 240.0
 const LIST_H := 360.0
 const DRAG_THRESH := 8.0
 const TAP_MS := 500
+const FAV_CHIP := Rect2(52.0, 40.0, 176.0, 40.0)
 
 var sel := 0
 var scroll := 0.0
@@ -84,10 +85,14 @@ var _fireflies: Array = []
 var _hint_style: StyleBoxFlat
 var _track_style: StyleBoxFlat
 var _thumb_style: StyleBoxFlat
+var _fav_chip_style: StyleBoxFlat
+var _fav_chip_act_style: StyleBoxFlat
 var anim_t := 0.0
 var list_view: Control
 var _hover := -1
+var all_items: Array = []
 var items: Array = []
+var favorites_only := false
 
 var _pressed := false
 var _drag := false
@@ -127,12 +132,26 @@ func _ready() -> void:
 	add_child(list_view)
 	list_view.font = font
 	# 手工做的 11 个 + data/nw_index.json 里其余全部生成器（每个生成器一个场景）
-	items = ITEMS.duplicate()
+	all_items = ITEMS.duplicate()
 	if FileAccess.file_exists("res://data/nw_index.json"):
 		var fj = JSON.parse_string(FileAccess.get_file_as_string("res://data/nw_index.json"))
 		if typeof(fj) == TYPE_ARRAY:
-			items.append_array(fj)
-	list_view.items = items
+			all_items.append_array(fj)
+
+	# 收藏夹筛选状态：从场景返回菜单时仍然保留
+	favorites_only = FavoritesService.filter_on
+	for a in OS.get_cmdline_user_args():
+		if a == "--fav-only":
+			favorites_only = true
+		elif a == "--fav-clear":
+			for it in all_items:
+				FavoritesService.set_fav(str(it.get("scene", "")), false)
+		elif a.begins_with("--fav-idx:"):
+			var fi := int(a.split(":")[1])
+			if fi >= 0 and fi < all_items.size():
+				FavoritesService.set_fav(str(all_items[fi].get("scene", "")), true)
+	FavoritesService.filter_on = favorites_only
+	_rebuild_items("", true)
 
 	# 下载遮罩（盖在列表之上）
 	overlay = Control.new()
@@ -151,12 +170,9 @@ func _ready() -> void:
 	dl.progress.connect(_on_dl_progress)
 	dl.finished.connect(_on_dl_finished)
 
-	var content_h := float(items.size() - 1) * ITEM_GAP + ITEM_H
-	max_scroll = maxf(0.0, content_h - LIST_H)
-
-	# 调试截图：-- --save:menu.png（可选 --sel:1、--scroll:40）
+	# 调试截图：-- --save:menu.png（可选 --sel:1、--scroll:40、--fav-only、--fav-idx:0）
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--sel:"):
+		if a.begins_with("--sel:") and not items.is_empty():
 			sel = clampi(int(a.split(":")[1]), 0, items.size() - 1)
 			scroll = clampf(float(sel) * ITEM_GAP, 0.0, max_scroll)
 		if a.begins_with("--scroll:"):
@@ -247,6 +263,18 @@ func _build_ambient() -> void:
 	_thumb_style = StyleBoxFlat.new()
 	_thumb_style.bg_color = Color(0.95, 0.81, 0.58, 0.0)
 	_thumb_style.set_corner_radius_all(3)
+	_fav_chip_style = StyleBoxFlat.new()
+	_fav_chip_style.bg_color = Color(0.075, 0.10, 0.15, 0.72)
+	_fav_chip_style.border_color = Color(0.70, 0.80, 0.93, 0.20)
+	_fav_chip_style.set_border_width_all(1)
+	_fav_chip_style.set_corner_radius_all(20)
+	_fav_chip_style.anti_aliasing = true
+	_fav_chip_act_style = StyleBoxFlat.new()
+	_fav_chip_act_style.bg_color = Color(0.20, 0.16, 0.105, 0.88)
+	_fav_chip_act_style.border_color = Color(0.97, 0.82, 0.58, 0.68)
+	_fav_chip_act_style.set_border_width_all(1)
+	_fav_chip_act_style.set_corner_radius_all(20)
+	_fav_chip_act_style.anti_aliasing = true
 
 func _process(dt: float) -> void:
 	anim_t += dt
@@ -265,8 +293,83 @@ func _process(dt: float) -> void:
 		if not is_equal_approx(before, scroll):
 			_sync()
 
+func _rebuild_items(keep_scene := "", reset_scroll := false) -> void:
+	var target := keep_scene
+	if target == "" and not items.is_empty() and sel >= 0 and sel < items.size():
+		target = str(items[sel].get("scene", ""))
+	if favorites_only:
+		var out: Array = []
+		for it in all_items:
+			if FavoritesService.is_fav(str(it.get("scene", ""))):
+				out.append(it)
+		items = out
+	else:
+		items = all_items.duplicate()
+	list_view.items = items
+	var content_h := 0.0 if items.is_empty() else float(items.size() - 1) * ITEM_GAP + ITEM_H
+	max_scroll = maxf(0.0, content_h - LIST_H)
+	_vscroll = 0.0
+	if items.is_empty():
+		sel = 0
+		scroll = 0.0
+		_sync()
+		return
+	var found := -1
+	if target != "":
+		for i in items.size():
+			if str(items[i].get("scene", "")) == target:
+				found = i
+				break
+	if found >= 0:
+		sel = found
+	elif reset_scroll:
+		sel = 0
+	else:
+		sel = clampi(sel, 0, items.size() - 1)
+	if reset_scroll:
+		scroll = 0.0
+	scroll = clampf(scroll, 0.0, max_scroll)
+	_ensure_visible()
+	_sync()
+
+func _set_fav_only(on: bool) -> void:
+	if favorites_only == on:
+		return
+	var cur := ""
+	if not items.is_empty() and sel >= 0 and sel < items.size():
+		cur = str(items[sel].get("scene", ""))
+	favorites_only = on
+	FavoritesService.filter_on = on
+	_rebuild_items(cur, true)
+	queue_redraw()
+
+func toggle_favorite_index(i: int) -> void:
+	if i < 0 or i >= items.size():
+		return
+	var sc := str(items[i].get("scene", ""))
+	if sc == "":
+		return
+	FavoritesService.toggle(sc)
+	_rebuild_items("", false)
+
 func _item_rect(i: int) -> Rect2:
 	return Rect2(ITEM_X, LIST_TOP + float(i) * ITEM_GAP - scroll, ITEM_W, ITEM_H)
+
+func _star_rect(i: int) -> Rect2:
+	var r := _item_rect(i)
+	return Rect2(r.position.x + r.size.x - 80.0, r.position.y + 7.0, 48.0, 44.0)
+
+func _star_at(p: Vector2) -> int:
+	if p.y < LIST_TOP or p.y > LIST_TOP + LIST_H:
+		return -1
+	if p.x < ITEM_X or p.x > ITEM_X + ITEM_W:
+		return -1
+	var i := _item_at(p)
+	if i < 0:
+		return -1
+	if _star_rect(i).has_point(p):
+		return i
+	return -1
 
 func _item_at(p: Vector2) -> int:
 	if p.y < LIST_TOP or p.y > LIST_TOP + LIST_H:
@@ -300,7 +403,7 @@ func _sync() -> void:
 	queue_redraw()
 
 func _go() -> void:
-	if _entered or _dl_selected:
+	if _entered or _dl_selected or items.is_empty() or sel < 0 or sel >= items.size():
 		return
 	var s := str(items[sel]["scene"])
 	if ResourceLoader.exists(s):
@@ -400,6 +503,8 @@ func _debug_auto():
 	# 调试：--go:<序号> 自动打开第 N 项；--batch:<毫秒> 每隔一段时间截图/退出不在此处理
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--go:"):
+			if items.is_empty():
+				return
 			sel = clampi(int(a.split(":")[1]), 0, items.size() - 1)
 			scroll = clampf(float(sel) * ITEM_GAP, 0.0, max_scroll)
 			_sync()
@@ -416,6 +521,14 @@ func _begin(kind: String, pos: Vector2, idx: int) -> void:
 	_press_scroll = scroll
 	_vscroll = 0.0
 	_last_move_msec = Time.get_ticks_msec()
+	# 顶部「收藏夹」筛选按钮与卡片右侧星标：按下时记录专属手势，松手时切换，不会进入场景
+	if FAV_CHIP.has_point(pos):
+		_kind = "favchip"
+		return
+	var si := _star_at(pos)
+	if si >= 0:
+		_kind = "favstar"
+		return
 	var hit := _item_at(pos)
 	if hit >= 0:
 		sel = hit
@@ -443,6 +556,19 @@ func _end(pos: Vector2) -> void:
 	if _drag:
 		_drag = false
 		_kind = ""
+		return
+	if _kind == "favchip":
+		_kind = ""
+		_last_click_msec = -1000000
+		if FAV_CHIP.has_point(pos):
+			_set_fav_only(not favorites_only)
+		return
+	if _kind == "favstar":
+		_kind = ""
+		_last_click_msec = -1000000
+		var si := _star_at(pos)
+		if si >= 0:
+			toggle_favorite_index(si)
 		return
 	_kind = ""
 	var hit := _item_at(pos)
@@ -476,16 +602,23 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_TAB, KEY_C:
+				_set_fav_only(not favorites_only)
+			KEY_F:
+				if not items.is_empty():
+					toggle_favorite_index(sel)
 			KEY_UP, KEY_W:
-				sel = (sel + items.size() - 1) % items.size()
-				_vscroll = 0.0
-				_ensure_visible()
-				_sync()
+				if not items.is_empty():
+					sel = (sel + items.size() - 1) % items.size()
+					_vscroll = 0.0
+					_ensure_visible()
+					_sync()
 			KEY_DOWN, KEY_S:
-				sel = (sel + 1) % items.size()
-				_vscroll = 0.0
-				_ensure_visible()
-				_sync()
+				if not items.is_empty():
+					sel = (sel + 1) % items.size()
+					_vscroll = 0.0
+					_ensure_visible()
+					_sync()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				_go()
 			KEY_ESCAPE:
@@ -495,7 +628,7 @@ func _input(event: InputEvent) -> void:
 			if not _pressed:
 				_begin("touch", event.position, event.index)
 		else:
-			if _pressed and _kind == "touch" and event.index == _touch_index:
+			if _pressed and _kind in ["touch", "favchip", "favstar"] and event.index == _touch_index:
 				_end(event.position)
 	elif event is InputEventScreenDrag:
 		if _pressed and _kind == "touch" and event.index == _touch_index:
@@ -511,6 +644,10 @@ func _input(event: InputEvent) -> void:
 			if event.pressed:
 				_vscroll = 0.0
 				if event.double_click:
+					if FAV_CHIP.has_point(event.position) or _star_at(event.position) >= 0:
+						if not _pressed:
+							_begin("mouse", event.position, -1)
+						return
 					var hit := _item_at(event.position)
 					if hit >= 0:
 						sel = hit
@@ -520,12 +657,12 @@ func _input(event: InputEvent) -> void:
 				if not _pressed:
 					_begin("mouse", event.position, -1)
 			else:
-				if _pressed and _kind == "mouse":
+				if _pressed and _kind in ["mouse", "favchip", "favstar"]:
 					_end(event.position)
 	elif event is InputEventMouseMotion:
 		if _mouse_from_touch():
 			return
-		if _pressed and _kind == "mouse":
+		if _pressed and _kind in ["mouse", "favchip", "favstar"]:
 			if (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 				_move(event.position)
 		else:
@@ -626,6 +763,26 @@ func _draw_title(rv: float, t: float) -> void:
 	draw_string(font, Vector2((1280.0 - sw) * 0.5, 218.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs,
 		Color(0.72, 0.80, 0.90, s_alpha))
 
+func _draw_fav_chip(rv: float) -> void:
+	var sb: StyleBoxFlat = _fav_chip_act_style if favorites_only else _fav_chip_style
+	var r := FAV_CHIP
+	# 淡入时同步透明度
+	var bg := sb.bg_color
+	var bd := sb.border_color
+	sb.bg_color = Color(bg.r, bg.g, bg.b, bg.a * rv)
+	sb.border_color = Color(bd.r, bd.g, bd.b, bd.a * rv)
+	draw_style_box(sb, r)
+	sb.bg_color = bg
+	sb.border_color = bd
+	var label := "★ 收藏夹 %d" % FavoritesService.count()
+	if not favorites_only:
+		label = "☆ 收藏夹 %d" % FavoritesService.count()
+	var col := Color(0.98, 0.86, 0.64, 0.95 * rv) if favorites_only else Color(0.78, 0.84, 0.93, 0.88 * rv)
+	var fs := 15
+	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(r.position.x + (r.size.x - lw) * 0.5, r.position.y + 26.0), label,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
 func _draw() -> void:
 	var rv := clampf(anim_t / 0.9, 0.0, 1.0)
 	rv = rv * rv * (3.0 - 2.0 * rv)
@@ -640,6 +797,17 @@ func _draw() -> void:
 	_draw_hills(rv)
 	_draw_fireflies(rv, t)
 	_draw_title(rv, t)
+	_draw_fav_chip(rv)
+
+	if items.is_empty():
+		var e1 := "收藏夹还是空的"
+		var e2 := "在场景里点「☆ 收藏」，或在这里点亮星标"
+		var w1 := font.get_string_size(e1, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var w2 := font.get_string_size(e2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(font, Vector2((1280.0 - w1) * 0.5, LIST_TOP + 150.0), e1,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.95, 0.88, 0.74, 0.88 * rv))
+		draw_string(font, Vector2((1280.0 - w2) * 0.5, LIST_TOP + 184.0), e2,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.70, 0.82, 0.82 * rv))
 
 	# 右侧细滚动条
 	if max_scroll > 0.0:
@@ -654,7 +822,7 @@ func _draw() -> void:
 		draw_style_box(_thumb_style, Rect2(sx, thumb_y, 4.0, thumb_h))
 
 	# 底部操作提示：以手机 App 为主
-	var hint := "轻点两下进入   ·   按住上下滑动"
+	var hint := "轻点两下进入   ·   按住上下滑动   ·   点 ☆ 收藏"
 	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var pw := hw + 44.0
 	var ph := 34.0

@@ -23,11 +23,32 @@ var btn_lamp: Button
 var btn_timer: Button
 var btn_auto: Button
 var btn_tune: Button
+var btn_fav: Button
+var btn_power: Button
 var btn_ai: Button
 var chat: Control
+var touch_pad: Control
 var tune_panel: Control
 var dl_overlay: Control
 var dl: Node
+
+# 省电模式：只保留声音、调音台与静态提示，停止场景内全部动画与声音以外的处理
+var _power_saving := false
+var _power_bg: ColorRect
+var _power_title: Label
+var _power_sub: Label
+var _power_foot: Label
+var _power_exit: Button
+var _power_state: Array = []
+var _power_prev_root_mode := Node.PROCESS_MODE_INHERIT
+var _power_prev_bar_mode := Node.PROCESS_MODE_INHERIT
+var _power_prev_noise_mode := Node.PROCESS_MODE_INHERIT
+var _power_prev_low := false
+var _power_prev_sleep := 6900
+var _power_prev_tune_visible := true
+var _power_prev_pad_mode := Node.PROCESS_MODE_INHERIT
+var _power_prev_chat_mode := Node.PROCESS_MODE_INHERIT
+var _bar_layer: CanvasLayer
 var _dl_mode := "audio"      # audio / component
 var _dl_target := ""
 var _dl_selected := false
@@ -40,6 +61,8 @@ var remain := 0.0
 var _shown_sec := -1
 
 func _ready() -> void:
+	if get_parent() is CanvasLayer:
+		_bar_layer = get_parent()
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,10 +73,10 @@ func _ready() -> void:
 	add_child(box)
 
 	# 手机端移动组件（左下 ◀ / 右下 ▶）：所有游戏共用，挂在这里自动生效
-	var pad := Control.new()
-	pad.set_script(load("res://scripts/touch_pad.gd"))
-	pad.size = size
-	add_child(pad)
+	touch_pad = Control.new()
+	touch_pad.set_script(load("res://scripts/touch_pad.gd"))
+	touch_pad.size = size
+	add_child(touch_pad)
 
 	btn_quit = _make_btn("返回开始")
 	btn_quit.pressed.connect(_on_back)
@@ -65,14 +88,22 @@ func _ready() -> void:
 	btn_auto.pressed.connect(_on_auto)
 	btn_tune = _make_btn("调音：开")
 	btn_tune.pressed.connect(_on_tune)
+	btn_fav = _make_btn("收藏：☆")
+	btn_fav.tooltip_text = "收藏 / 取消收藏当前场景"
+	btn_fav.pressed.connect(_on_fav)
+	btn_power = _make_btn("省电：关")
+	btn_power.tooltip_text = "省电模式：只播放声音，显示调音台，停止所有动画"
+	btn_power.pressed.connect(_on_power_pressed)
 	btn_ai = _make_btn("宠物模块：下载")
 	btn_ai.tooltip_text = "下载宠物模块 / 切换宠物（小狗→小猫→小猪→小鹿→关）"
 	btn_ai.pressed.connect(_on_ai_pressed)
-	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune, btn_ai]:
+	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune, btn_fav, btn_power, btn_ai]:
 		box.add_child(b)
 	_refresh_lamp()
 	_refresh_auto()
 	_refresh_timer()
+	_refresh_fav()
+	_refresh_power()
 
 	# 宠物对话层（玩家输入消息、宠物头顶气泡回复）：放在调音面板之前
 	chat = Control.new()
@@ -115,8 +146,12 @@ func _ready() -> void:
 	LlmService.component_changed.connect(_on_component_changed)
 	LlmService.component_progress.connect(_on_component_progress)
 	LlmService.component_finished.connect(_on_component_finished)
+	FavoritesService.changed.connect(_on_favorites_changed)
 	_refresh_ai()
 	_sync_module()
+
+	# 省电模式界面（默认隐藏；暗色静音画布 + 居中调音台 + 退出省电）
+	_build_power_ui()
 
 ## 当前场景的顶层节点（场景根 Node2D），宠物挂在这里才能跟场景一起移动/销毁
 func _scene_root() -> Node:
@@ -149,6 +184,236 @@ func _spawn_sponsor() -> void:
 	st.set("host", root)
 	root.add_child(st)
 
+func _scene_path() -> String:
+	var root := _scene_root()
+	if root != null and root.scene_file_path != "":
+		return root.scene_file_path
+	var cs := get_tree().current_scene
+	if cs != null:
+		return cs.scene_file_path
+	return ""
+
+func _find_noise(root: Node) -> Node:
+	if root == null:
+		return null
+	var v = root.get("noise")
+	if v != null and v is Node:
+		return v
+	for c in root.get_children():
+		if c.name == "noise":
+			return c
+		var sc = c.get_script()
+		if sc != null and str(sc.resource_path).ends_with("audio_engine.gd"):
+			return c
+	return null
+
+func _build_power_ui() -> void:
+	_power_bg = ColorRect.new()
+	_power_bg.color = Color(0.016, 0.022, 0.038, 1.0)
+	_power_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_bg.visible = false
+	add_child(_power_bg)
+	move_child(_power_bg, 0)
+
+	_power_title = Label.new()
+	_power_title.text = "白夜行 · 省电播放"
+	_power_title.add_theme_font_override("font", font)
+	_power_title.add_theme_font_size_override("font_size", 26)
+	_power_title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.82, 0.96))
+	_power_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_power_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_title.visible = false
+	add_child(_power_title)
+
+	_power_sub = Label.new()
+	_power_sub.text = "只播放声音，画面动画已停止"
+	_power_sub.add_theme_font_override("font", font)
+	_power_sub.add_theme_font_size_override("font_size", 14)
+	_power_sub.add_theme_color_override("font_color", Color(0.66, 0.74, 0.86, 0.86))
+	_power_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_power_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_sub.visible = false
+	add_child(_power_sub)
+
+	_power_foot = Label.new()
+	_power_foot.text = "夜色很轻，声音会一直陪着你。"
+	_power_foot.add_theme_font_override("font", font)
+	_power_foot.add_theme_font_size_override("font_size", 12)
+	_power_foot.add_theme_color_override("font_color", Color(0.58, 0.65, 0.77, 0.65))
+	_power_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_power_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_foot.visible = false
+	add_child(_power_foot)
+
+	_power_exit = _make_btn("退出省电")
+	_power_exit.focus_mode = Control.FOCUS_NONE
+	_power_exit.custom_minimum_size = Vector2(112, 38)
+	_power_exit.size = Vector2(112, 38)
+	_power_exit.position = Vector2(24, 20)
+	for st in ["normal", "hover", "pressed"]:
+		var sb: StyleBoxFlat = _power_exit.get_theme_stylebox(st)
+		if sb != null:
+			sb.set_corner_radius_all(19)
+	_power_exit.visible = false
+	_power_exit.pressed.connect(_on_power_exit)
+	add_child(_power_exit)
+
+func _layout_power() -> void:
+	if _power_bg == null:
+		return
+	var w := size.x
+	var h := size.y
+	_power_bg.position = Vector2.ZERO
+	_power_bg.size = size
+	_power_title.position = Vector2(0.0, h * 0.5 - 258.0)
+	_power_title.size = Vector2(w, 38.0)
+	_power_sub.position = Vector2(0.0, h * 0.5 - 214.0)
+	_power_sub.size = Vector2(w, 24.0)
+	_power_foot.position = Vector2(0.0, h - 40.0)
+	_power_foot.size = Vector2(w, 22.0)
+	_power_exit.position = Vector2(24.0, 20.0)
+	if tune_panel != null:
+		tune_panel.size = size
+		var ps: Vector2 = tune_panel.panel_size()
+		# 面板在标题下方居中
+		var cy := h * 0.5 + ps.y * 0.5 - 8.0
+		tune_panel.place(Vector2((w + ps.x) * 0.5, cy))
+
+func _enter_power_saving() -> void:
+	if _power_saving:
+		return
+	_power_saving = true
+	# 后台下载/输入键盘先收掉，避免后台继续改场景或占着输入焦点
+	if dl_overlay != null and dl_overlay.visible:
+		_cancel_download()
+	if chat != null and LlmService.typing:
+		var ed = chat.get("_edit")
+		if ed != null and ed.has_method("release_focus"):
+			ed.release_focus()
+		LlmService.typing = false
+		DisplayServer.virtual_keyboard_hide()
+
+	_power_prev_tune_visible = tune_panel != null and tune_panel.visible
+	var root := _scene_root()
+	var nz := _find_noise(root)
+	_power_state.clear()
+	if root != null:
+		_power_prev_root_mode = root.process_mode
+		for c in root.get_children():
+			if c == _bar_layer or c == nz:
+				continue
+			# 场景里的画面、HUD、留言层、雨/闪电场、宠物、立牌等全部隐藏并停掉处理
+			var vis = c.get("visible")
+			_power_state.append([c, vis, c.process_mode])
+			if vis != null:
+				c.set("visible", false)
+			c.process_mode = Node.PROCESS_MODE_DISABLED
+		if _bar_layer != null:
+			_power_prev_bar_mode = _bar_layer.process_mode
+			_bar_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		if nz != null:
+			_power_prev_noise_mode = nz.process_mode
+			nz.process_mode = Node.PROCESS_MODE_ALWAYS
+		root.process_mode = Node.PROCESS_MODE_DISABLED
+
+	if touch_pad != null:
+		_power_prev_pad_mode = touch_pad.process_mode
+		touch_pad.process_mode = Node.PROCESS_MODE_DISABLED
+		touch_pad.visible = false
+	if chat != null:
+		_power_prev_chat_mode = chat.process_mode
+		chat.process_mode = Node.PROCESS_MODE_DISABLED
+		chat.visible = false
+	box.visible = false
+	if dl_overlay != null:
+		dl_overlay.visible = false
+		dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tune_panel != null:
+		tune_panel.visible = true
+	if _power_bg != null:
+		_power_bg.visible = true
+		_power_title.visible = true
+		_power_sub.visible = true
+		_power_foot.visible = true
+		_power_exit.visible = true
+	_layout_power()
+	_update_power_sub()
+
+	# 降低引擎空转占用，并允许屏幕按系统超时熄灭
+	_power_prev_low = OS.low_processor_usage_mode
+	_power_prev_sleep = OS.low_processor_usage_mode_sleep_usec
+	OS.low_processor_usage_mode = true
+	OS.low_processor_usage_mode_sleep_usec = 33000
+	if DisplayServer.has_method("screen_set_keep_on"):
+		DisplayServer.screen_set_keep_on(false)
+	_refresh_power()
+	_refresh_tune()
+
+func _exit_power_saving() -> void:
+	if not _power_saving:
+		return
+	for rec in _power_state:
+		var c = rec[0]
+		if not is_instance_valid(c):
+			continue
+		if rec[1] != null:
+			c.set("visible", rec[1])
+		c.process_mode = rec[2]
+	_power_state.clear()
+	var root := _scene_root()
+	if root != null:
+		root.process_mode = _power_prev_root_mode
+		var nz := _find_noise(root)
+		if nz != null:
+			nz.process_mode = _power_prev_noise_mode
+	if _bar_layer != null:
+		_bar_layer.process_mode = _power_prev_bar_mode
+	if touch_pad != null:
+		touch_pad.process_mode = _power_prev_pad_mode
+		touch_pad.visible = true
+	if chat != null:
+		chat.process_mode = _power_prev_chat_mode
+		_sync_module()
+	if tune_panel != null:
+		tune_panel.visible = _power_prev_tune_visible
+	box.visible = true
+	if _power_bg != null:
+		_power_bg.visible = false
+		_power_title.visible = false
+		_power_sub.visible = false
+		_power_foot.visible = false
+		_power_exit.visible = false
+	_power_saving = false
+	OS.low_processor_usage_mode = _power_prev_low
+	OS.low_processor_usage_mode_sleep_usec = _power_prev_sleep
+	if DisplayServer.has_method("screen_set_keep_on"):
+		DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
+	_refresh_power()
+	_refresh_tune()
+
+func set_power_saving(on: bool) -> void:
+	if on == _power_saving:
+		return
+	if on:
+		_enter_power_saving()
+	else:
+		_exit_power_saving()
+
+func is_power_saving() -> bool:
+	return _power_saving
+
+func _on_app_background() -> void:
+	if _power_saving:
+		return
+	# 后台自动进入省电：停动画、只留声音与调音台
+	set_power_saving(true)
+
+func _on_favorites_changed() -> void:
+	_refresh_fav()
+
 func _make_btn(txt: String) -> Button:
 	var b := Button.new()
 	b.text = txt
@@ -180,6 +445,10 @@ func _sb(bg: Color, border: Color) -> StyleBoxFlat:
 	return s
 
 func _process(dt: float) -> void:
+	if _power_saving:
+		_layout_power()
+		_tick_timer(dt)
+		return
 	# 跟着窗口底部走（按钮文字变长变短时也重新对齐）
 	box.position = Vector2(MARGIN_X, size.y - MARGIN_BOTTOM - box.size.y)
 	if tune_panel != null:
@@ -190,8 +459,10 @@ func _process(dt: float) -> void:
 		dl_overlay.size = size
 	if chat != null:
 		chat.size = size
+	_tick_timer(dt)
 
-	# 定时退出倒计时
+func _tick_timer(dt: float) -> void:
+	# 定时退出倒计时（省电模式也照常生效）
 	if timer_idx > 0:
 		remain -= dt
 		if remain <= 0.0:
@@ -427,6 +698,10 @@ func _on_timer() -> void:
 func _on_tune() -> void:
 	if tune_panel == null:
 		return
+	if _power_saving:
+		tune_panel.visible = true
+		_refresh_tune()
+		return
 	tune_panel.visible = not tune_panel.visible
 	_refresh_tune()
 
@@ -435,8 +710,45 @@ func _refresh_tune() -> void:
 	btn_tune.text = "调音：开" if on else "调音：关"
 	btn_tune.add_theme_color_override("font_color", Color(0.92, 0.88, 0.60) if on else Color(0.62, 0.68, 0.76))
 
+func _on_fav() -> void:
+	var sc := _scene_path()
+	if sc == "":
+		return
+	FavoritesService.toggle(sc)
+	_refresh_fav()
+
+func _refresh_fav() -> void:
+	if btn_fav == null:
+		return
+	var on := FavoritesService.is_fav(_scene_path())
+	btn_fav.text = "收藏：★" if on else "收藏：☆"
+	btn_fav.add_theme_color_override("font_color", Color(0.98, 0.84, 0.56) if on else Color(0.62, 0.68, 0.76))
+
+func _on_power_pressed() -> void:
+	set_power_saving(not _power_saving)
+
+func _on_power_exit() -> void:
+	set_power_saving(false)
+
+func _refresh_power() -> void:
+	if btn_power == null:
+		return
+	btn_power.text = "省电：开" if _power_saving else "省电：关"
+	btn_power.add_theme_color_override("font_color", Color(0.62, 0.90, 0.72) if _power_saving else Color(0.62, 0.68, 0.76))
+
+func _update_power_sub() -> void:
+	if _power_sub == null:
+		return
+	var t := "只播放声音，画面动画已停止"
+	if timer_idx > 0:
+		var sec := int(ceil(remain))
+		t += "  ·  定时退出 %02d:%02d" % [sec / 60, sec % 60]
+	_power_sub.text = t
+
 ## 给 touch_pad 用：触点落在调音面板/弹幕输入框上、正在打字、或下载遮罩显示时不触发摇杆
 func blocks_touch(pos: Vector2) -> bool:
+	if _power_saving:
+		return true
 	if LlmService.typing:
 		return true
 	if _dl_selected or (dl_overlay != null and dl_overlay.visible):
@@ -444,6 +756,21 @@ func blocks_touch(pos: Vector2) -> bool:
 	if chat != null and chat.has_method("blocks") and bool(chat.blocks(pos)):
 		return true
 	return tune_panel != null and tune_panel.visible and tune_panel.contains_point(pos)
+
+# ---------- 应用生命周期：切到后台自动进入省电模式，保持后台放音 ----------
+
+func _notification(what: int) -> void:
+	if what == Node.NOTIFICATION_APPLICATION_PAUSED:
+		_on_app_background()
+	elif what == Node.NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("mobile"):
+		_on_app_background()
+
+func _exit_tree() -> void:
+	if _power_saving:
+		OS.low_processor_usage_mode = _power_prev_low
+		OS.low_processor_usage_mode_sleep_usec = _power_prev_sleep
+		if DisplayServer.has_method("screen_set_keep_on"):
+			DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
 
 # ---------- 调试：--press:auto / lamp / timer（等同于用鼠标点一下按钮） ----------
 
@@ -453,6 +780,9 @@ func debug_press(which: String) -> void:
 		"auto": _on_auto()
 		"timer": _on_timer()
 		"tune": _on_tune()
+		"fav": _on_fav()
+		"power": _on_power_pressed()
+		"bg": _on_app_background()
 		"ai": _on_ai_pressed()
 		"back": _on_back()
 
@@ -482,7 +812,9 @@ func _refresh_timer() -> void:
 	if timer_idx <= 0:
 		btn_timer.text = "定时退出：关"
 		btn_timer.add_theme_color_override("font_color", Color(0.62, 0.68, 0.76))
+		_update_power_sub()
 		return
 	var sec := int(ceil(remain))
 	btn_timer.text = "定时退出 %02d:%02d" % [sec / 60, sec % 60]
 	btn_timer.add_theme_color_override("font_color", Color(1.0, 0.66, 0.50))
+	_update_power_sub()

@@ -17,6 +17,7 @@ config/icon="res://icon/icon_round.svg"
 
 [autoload]
 
+FavoritesService="*res://scripts/favorites_service.gd"
 LlmService="*res://scripts/llm_service.gd"
 PetService="*res://scripts/pet_service.gd"
 ContentService="*res://scripts/content_service.gd"
