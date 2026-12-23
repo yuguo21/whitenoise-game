@@ -1,4 +1,15 @@
-# 白噪音 小游戏 ｜ 11 个手工世界 + 114 个通用世界（共 125 个场景）
+# 白夜行 · 离线白噪音漫步游戏（Baiyexing）
+
+> **白夜行** 是一款可以「走进去」的白噪音游戏：125 个声音场景，边走边听，声音跟着你的位置走。
+> 助眠、缓解焦虑、工作与学习专注都合适；完全离线，无广告、无会员、无需注册；Godot 4 制作，开源免费。
+
+**安卓下载**：到 [Releases](../../releases) 下载 `白夜行_lite.apk`（轻量版，约 132 MB，内置前 10 个场景，其余场景首次进入时按需下载，下载后离线可用）。
+
+**关键词**：白夜行 / 白噪音 / 白噪声 / 助眠 / 失眠 / 缓解焦虑 / 专注 / 学习 / 工作背景音 / 环境声 / 离线 / 开源 / Godot / Android APK
+
+---
+
+## 场景总览：11 个手工世界 + 114 个通用世界（共 125 个场景）
 
 前 11 个是逐个手工做的：雨天漫步 / Black Hole 夜路 / Isochronic Tones 星空 / Buddhist Ceremony / Fireworks 烟花 / Dark Dungeon 蓝鲸 / Berber Tent 月下帐篷 / Autumn Walk 秋日漫步 / Flying Fortress 飞行堡垒 / Dark Seas 暗夜之海 / Cinematic East 东方电影；其余 114 个 myNoise 生成器用同一套通用引擎按「方案 B」批量生成，全部在同一个开始菜单里。
 
@@ -420,12 +431,12 @@ Godot_v4.7.2-stable_mono_win64_console.exe --path D:\WorkSpace\myNoise\game2d re
 - 清单：`data/audio_packs.json`（由 `tools/build_audio_packs.py` 生成）——`bases` 下载线路（gh-proxy.org → gh-proxy.com → raw.githubusercontent.com → jsdelivr）、`bundled` 内置目录、`packs` 每个目录的文件名与字节数、`scenes` 场景到音频目录的映射。
 - 代码：`scripts/audio_store.gd`（判断内置/已下载、从 `res://` 或 `user://audio_ext/` 加载 ogg）、`scripts/audio_downloader.gd`（4 路并发、多线路回退、断点续传、按清单字节数校验）、`scripts/download_overlay.gd`（进度遮罩，取消/重试）、`scripts/menu.gd`（双击未下载场景先弹进度再自动进入；列表右侧显示「需下载 / 已下载」）；`scripts/audio_engine.gd` 改为通过 `AudioStore.load_stream()` 加载，内置/外部自动切换。
 - 前提：GitHub 仓库必须是**公开**的（私有仓库匿名下载会 404）；仓库里的音频已经在 main 分支，不需要另外上传音频包。
-- 导出：`pwsh -File D:\WorkSpace\myNoise\game2d\tools\export_lite.ps1`（临时把 115 个外部音频目录移到工程外再 `--export-debug Android build/whitenoise_lite.apk`，结束后自动移回；产物 `build/whitenoise_lite.apk`，约 120MB）。完整版导出方式不变。
+- 导出：`pwsh -File D:\WorkSpace\myNoise\game2d\tools\export_lite.ps1`（临时把 115 个外部音频目录移到工程外再 `--export-debug Android build/白夜行_lite.apk`，结束后自动移回；产物 `build/白夜行_lite.apk`，约 132MB）。完整版导出方式不变。
 - 调试：`-- --go:<序号> --debug-dl` 自动打开第 N 项并打印下载日志；`--dlbase:http://127.0.0.1:8765` 可把下载源临时指向本地/其它镜像。
 
 ## 导出 Android APK
 
-- 已配好 `export_presets.cfg`（预设名 `Android`，包名 `com.whitenoise.weatherwalk`，应用名「白噪音」，架构 arm64-v8a，横屏，签名用 Godot 自带 debug keystore）。
+- 已配好 `export_presets.cfg`（预设名 `Android`，包名 `com.whitenoise.weatherwalk`，应用名「白夜行」，架构 arm64-v8a，横屏，签名用 Godot 自带 debug keystore）。
 - 导出（调试签名版）：`Godot_v4.7.2-stable_mono_win64_console.exe --headless --path D:\WorkSpace\myNoise\game2d --export-debug "Android" D:\WorkSpace\myNoise\game2d\build\whitenoise.apk`
 - 产物：`build/whitenoise.apk`。SDK 在 `%LOCALAPPDATA%\Android\Sdk`，导出模板在 `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`。
 - 上架应用商店要换成正式 release keystore 并导出 release 版（`--export-release`）。
