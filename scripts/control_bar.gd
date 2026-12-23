@@ -18,6 +18,7 @@ const MARGIN_BOTTOM := 16.0
 
 var font: SystemFont
 var box: HBoxContainer
+var top_box: HBoxContainer
 var btn_quit: Button
 var btn_lamp: Button
 var btn_timer: Button
@@ -72,6 +73,12 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 
+	# 顶部功能条：省电 / 调音 / 收藏（放在屏幕上方中间，避开左上 HUD 与右上调音面板）
+	top_box = HBoxContainer.new()
+	top_box.add_theme_constant_override("separation", 10)
+	top_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_box)
+
 	# 手机端移动组件（左下 ◀ / 右下 ▶）：所有游戏共用，挂在这里自动生效
 	touch_pad = Control.new()
 	touch_pad.set_script(load("res://scripts/touch_pad.gd"))
@@ -97,8 +104,10 @@ func _ready() -> void:
 	btn_ai = _make_btn("宠物模块：下载")
 	btn_ai.tooltip_text = "下载宠物模块 / 切换宠物（小狗→小猫→小猪→小鹿→关）"
 	btn_ai.pressed.connect(_on_ai_pressed)
-	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_tune, btn_fav, btn_power, btn_ai]:
+	for b in [btn_quit, btn_lamp, btn_timer, btn_auto, btn_ai]:
 		box.add_child(b)
+	for b in [btn_power, btn_tune, btn_fav]:
+		top_box.add_child(b)
 	_refresh_lamp()
 	_refresh_auto()
 	_refresh_timer()
@@ -325,9 +334,13 @@ func _enter_power_saving() -> void:
 		touch_pad.visible = false
 	if chat != null:
 		_power_prev_chat_mode = chat.process_mode
+		# 用 set_enabled(false) 收起输入框，退出省电时 _sync_module() 才会重新显示
+		chat.set_enabled(false)
 		chat.process_mode = Node.PROCESS_MODE_DISABLED
 		chat.visible = false
 	box.visible = false
+	if top_box != null:
+		top_box.visible = false
 	if dl_overlay != null:
 		dl_overlay.visible = false
 		dl_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -380,6 +393,8 @@ func _exit_power_saving() -> void:
 	if tune_panel != null:
 		tune_panel.visible = _power_prev_tune_visible
 	box.visible = true
+	if top_box != null:
+		top_box.visible = true
 	if _power_bg != null:
 		_power_bg.visible = false
 		_power_title.visible = false
@@ -449,8 +464,10 @@ func _process(dt: float) -> void:
 		_layout_power()
 		_tick_timer(dt)
 		return
-	# 跟着窗口底部走（按钮文字变长变短时也重新对齐）
+	# 底部按钮条贴左下；顶部功能条（省电/调音/收藏）居中靠上
 	box.position = Vector2(MARGIN_X, size.y - MARGIN_BOTTOM - box.size.y)
+	if top_box != null:
+		top_box.position = Vector2((size.x - top_box.size.x) * 0.5, 20.0)
 	if tune_panel != null:
 		tune_panel.size = size
 		# 面板放右上角：右边距 20，上边距 20
@@ -748,6 +765,9 @@ func _update_power_sub() -> void:
 ## 给 touch_pad 用：触点落在调音面板/弹幕输入框上、正在打字、或下载遮罩显示时不触发摇杆
 func blocks_touch(pos: Vector2) -> bool:
 	if _power_saving:
+		return true
+	# 顶部功能条区域让给按钮，不触发摇杆
+	if top_box != null and top_box.visible and top_box.get_global_rect().grow(6.0).has_point(pos):
 		return true
 	if LlmService.typing:
 		return true
