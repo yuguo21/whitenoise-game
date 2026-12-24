@@ -19,7 +19,7 @@ const DEFAULT_PROMPT_FORMAT := "qwen3"
 const COMPONENT_DIR := "user://llm_component"
 const MANIFEST_PATH := "res://data/component_ai.json"
 const LOG_PATH := "user://llm_debug.log"
-const N_CTX := 512
+const N_CTX := 1024
 const N_THREADS := 4
 # 模型约 400MB，不设 HTTPRequest 总超时（0=不限时），由玩家点击取消或网络错误结束
 const DL_TIMEOUT := 0.0
@@ -346,7 +346,7 @@ func cancel_component_download() -> void:
 # ---------- 推理 ----------
 
 ## 开始一轮生成；返回是否成功启动（同一时间只保留最新请求）
-func start(prompt: String, max_tokens: int = 28, temp: float = 0.7, top_p: float = 0.9, top_k: int = 40, repeat_penalty: float = 1.25) -> bool:
+func start(prompt: String, max_tokens: int = 40, temp: float = 0.7, top_p: float = 0.9, top_k: int = 40, repeat_penalty: float = 1.25) -> bool:
 	cancel()
 	_prepare_model()
 	if not _component_ready or _model_path == "" or not FileAccess.file_exists(_model_path):

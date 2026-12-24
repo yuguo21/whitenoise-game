@@ -10,7 +10,11 @@ const PetData := preload("res://scripts/pet_service.gd")
 const BTN_H := 34.0
 const MARGIN_X := 24.0
 const MARGIN_BOTTOM := 16.0
-const MAX_TOKENS := 32
+const MAX_TOKENS := 40
+## 最近保留几轮对话（每轮一问一答），小模型靠这个才接得住上下文
+const HIST_KEEP := 2
+## 历史部分的字数预算（n_ctx=1024 时留出系统提示与当前提问的空间）
+const HIST_CHAR_BUDGET := 620
 const PLACEHOLDER := "和宠物说点什么…"
 
 const FALLBACKS_EN := {
@@ -113,6 +117,8 @@ var _ai_buf := ""
 var _ai_token := 0
 var _status_hold := 0.0
 
+var _hist: Array = []   # 最近几轮对话：[{"u": 玩家原话, "a": 宠物回复}]
+
 var _last_fallback := ""
 var _cry_emitted := false
 var _cry_from_ai := false
@@ -169,6 +175,7 @@ func set_enabled(on: bool) -> void:
 			_greet()
 
 func _on_pet_changed() -> void:
+	_hist.clear()
 	var on := _want_enabled()
 	set_enabled(on)
 	if on:
@@ -348,7 +355,7 @@ func _start_generation(model_input: String, original_text: String) -> void:
 	var prompt := _build_prompt(model_input)
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 发送给模型：%s" % model_input)
-	var ok := LlmService.start(prompt, MAX_TOKENS, 0.6, 0.9, 40, 1.1)
+	var ok := LlmService.start(prompt, MAX_TOKENS, 0.7, 0.9, 40, 1.12)
 	# start 失败时 LlmService 已同步发出 failed 信号并走过 _on_failed 兜底，这里不要重复回复
 	if not ok and _ai_active:
 		_finish_with_fallback(original_text, "启动失败")
@@ -367,7 +374,10 @@ func _build_prompt(user_text: String) -> String:
 	if _has_chinese(user_text):
 		sys_prompt = (
 			str(info.get("prompt_zh", "你是白噪音小游戏里陪着玩家的宠物"))
-			+ "。用中文回一句话，最多 20 个字，温暖具体，符合你的性格，别复述玩家原话，别加引号，别自称名字，别用表情符号。"
+			+ "。用中文说一句话，10 到 16 个字，像人随口应的一句。"
+			+ "就着玩家刚说的那件事回应，别用比喻，别描写景色，别喊口号，别复述玩家的话，"
+			+ "别加引号，别自称名字，别用表情符号。"
+			+ "不要用这些套话：愿你…／希望你能…／记住这一刻／相信你／你很勇敢／路还很长／一切都会好起来。"
 		)
 		# 叫声规则：由模型根据玩家这句话的内容决定叫不叫；想叫就在回复开头写出叫声词
 		var cry_rule := str(info.get("cry_rule", ""))
@@ -384,19 +394,54 @@ func _build_prompt(user_text: String) -> String:
 	else:
 		sys_prompt = (
 			str(info.get("prompt_en", "You are a gentle pet in a white noise game, walking with the player."))
-			+ " Reply with one short warm English sentence, at most 14 words. "
-			+ "Stay in character. No quotes, no name, no emoji. Do not repeat the player's words."
+			+ " Reply with one short warm English sentence of 8 to 14 words, answering the thing the player just said. "
+			+ "Stay in character. No metaphors about the scenery, no slogans, no quotes, no name, no emoji. "
+			+ "Do not repeat the player's words. "
+			+ "Avoid stock phrases like 'may your night be gentle', 'remember this moment', 'stay strong', 'you are brave', 'everything will be fine'."
 		)
 		var en_rule := str(info.get("cry_rule_en", ""))
 		if en_rule != "":
 			sys_prompt += " Sound rule: " + en_rule + " If you call, start with '" + str(info.get("cry_word_en", "")) + "' then your sentence."
 		user_part = "Scene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + user_text
 	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
-	return (
-		"<|im_start|>system\n" + sys_prompt + "<|im_end|>\n"
-		+ "<|im_start|>user\n" + user_part + "<|im_end|>\n"
-		+ "<|im_start|>assistant\n<think>\n\n</think>\n\n"
-	)
+	var out := "<|im_start|>system\n" + sys_prompt + "<|im_end|>\n"
+	# 最近几轮对话：按字数预算从新到旧取，超了就丢最老的，保证当前提问一定塞得进 1024 上下文
+	if _hist.size() > 0:
+		var hist_block := ""
+		var budget := HIST_CHAR_BUDGET
+		var i := _hist.size() - 1
+		var rounds := 0
+		while i >= 0 and rounds < HIST_KEEP:
+			var h: Dictionary = _hist[i]
+			var hu := str(h.get("u", ""))
+			var ha := str(h.get("a", ""))
+			if hu == "" or ha == "":
+				i -= 1
+				continue
+			var cost := hu.length() + ha.length() + 48
+			if cost > budget:
+				break
+			budget -= cost
+			if _has_chinese(hu):
+				hist_block = ("<|im_start|>user\n场景：" + short_title + "\n玩家对" + pname + "说：" + hu + "<|im_end|>\n"
+					+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ha + "<|im_end|>\n") + hist_block
+			else:
+				hist_block = ("<|im_start|>user\nScene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + hu + "<|im_end|>\n"
+					+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ha + "<|im_end|>\n") + hist_block
+			rounds += 1
+			i -= 1
+		out += hist_block
+	out += ("<|im_start|>user\n" + user_part + "<|im_end|>\n"
+		+ "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+	return out
+
+## 记一轮对话；只保留最近 HIST_KEEP 轮，避免提示词无限长
+func _push_history(user_text: String, reply: String) -> void:
+	if user_text.strip_edges() == "" or reply.strip_edges() == "":
+		return
+	_hist.append({"u": user_text.strip_edges(), "a": reply.strip_edges()})
+	while _hist.size() > HIST_KEEP:
+		_hist.pop_front()
 
 func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
@@ -421,6 +466,7 @@ func _on_finished(text: String) -> void:
 	_ai_active = false
 	_set_status("")
 	if _is_valid_reply(final_text, _model_text):
+		_push_history(_model_text, final_text)
 		LlmService._log("模型回复通过校验：%s" % final_text)
 		if "--debug-llm" in OS.get_cmdline_user_args():
 			print("[chat] 模型回复：%s" % final_text)
@@ -444,6 +490,7 @@ func _on_failed(reason: String) -> void:
 
 func _finish_with_fallback(text: String, _reason: String) -> void:
 	_ai_active = false
+	_hist.clear()
 	if not _cry_emitted and (_cry_from_ai or _fallback_wants_cry(text)):
 		_emit_cry()
 	var reply := _pick_fallback(text)
@@ -654,6 +701,7 @@ func _greet() -> void:
 	if not _enabled or _greeted:
 		return
 	_greeted = true
+	_hist.clear()
 	await get_tree().create_timer(1.0).timeout
 	if not is_inside_tree() or not _enabled:
 		return
