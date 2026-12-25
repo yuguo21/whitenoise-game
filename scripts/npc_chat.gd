@@ -123,6 +123,17 @@ var _last_fallback := ""
 var _cry_emitted := false
 var _cry_from_ai := false
 
+# “越用越聪明”：上一轮模型回复（供赞/踩与隐式反馈使用）与记忆面板
+var _last_turn: Dictionary = {}   # {"u": 喂给模型的玩家原话, "a": 宠物回复, "pet": 宠物 id}
+var _like_btn: Button
+var _dislike_btn: Button
+var _mem_btn: Button
+var _mem_panel: PanelContainer
+var _mem_label: Label
+var _mem_clear_btn: Button
+var _mem_open := false
+var _mem_clear_armed := 0.0
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	font = SystemFont.new()
@@ -158,6 +169,7 @@ func set_enabled(on: bool) -> void:
 	_enabled = on
 	visible = on
 	if not on:
+		_close_memory_panel()
 		if _edit != null and _edit.has_focus():
 			_edit.release_focus()
 		LlmService.typing = false
@@ -176,6 +188,8 @@ func set_enabled(on: bool) -> void:
 
 func _on_pet_changed() -> void:
 	_hist.clear()
+	_last_turn.clear()
+	_close_memory_panel()
 	var on := _want_enabled()
 	set_enabled(on)
 	if on:
@@ -228,6 +242,92 @@ func _build_input_row() -> void:
 	_btn.pressed.connect(_on_send_pressed)
 	_input_row.add_child(_btn)
 
+	# 赞 / 踩 / 记：越用越聪明的反馈入口，放在发送按钮左边
+	_like_btn = _make_mini_btn("赞", "这句说得好，记下来")
+	_like_btn.pressed.connect(_on_like_pressed)
+	_input_row.add_child(_like_btn)
+	_dislike_btn = _make_mini_btn("踩", "这句不喜欢，以后别这么说")
+	_dislike_btn.pressed.connect(_on_dislike_pressed)
+	_input_row.add_child(_dislike_btn)
+	# 把赞/踩挪到发送按钮前面，保持 [输入框][赞][踩][记][发送] 的顺序
+	_input_row.move_child(_like_btn, 1)
+	_input_row.move_child(_dislike_btn, 2)
+	_mem_btn = _make_mini_btn("记", "看看宠物记住了什么")
+	_mem_btn.pressed.connect(_on_mem_pressed)
+	_input_row.add_child(_mem_btn)
+	_input_row.move_child(_mem_btn, 3)
+	_input_row.move_child(_btn, 4)
+
+	_build_memory_panel()
+
+func _make_mini_btn(label: String, tip: String) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(36.0, BTN_H)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_stylebox_override("normal", _sb(Color(0.08, 0.12, 0.17, 0.84), Color(0.28, 0.38, 0.50, 0.90), 6.0, 6.0))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.12, 0.20, 0.28, 0.94), Color(0.45, 0.68, 0.92, 0.95), 6.0, 6.0))
+	b.add_theme_stylebox_override("pressed", _sb(Color(0.16, 0.30, 0.44, 0.96), Color(0.62, 0.86, 1.0), 6.0, 6.0))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(0.80, 0.88, 0.96))
+	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	return b
+
+func _build_memory_panel() -> void:
+	_mem_panel = PanelContainer.new()
+	_mem_panel.visible = false
+	_mem_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.07, 0.10, 0.95)
+	sb.border_color = Color(0.30, 0.44, 0.60, 0.90)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_bottom = 10.0
+	_mem_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_mem_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_mem_panel.add_child(vb)
+
+	var title := Label.new()
+	title.text = "宠物记住的事"
+	title.add_theme_font_override("font", font)
+	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
+	vb.add_child(title)
+
+	_mem_label = Label.new()
+	_mem_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mem_label.add_theme_font_override("font", font)
+	_mem_label.add_theme_font_size_override("font_size", 13)
+	_mem_label.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
+	vb.add_child(_mem_label)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+	_mem_clear_btn = _make_mini_btn("清空记忆", "点两次清空宠物记住的全部内容")
+	_mem_clear_btn.custom_minimum_size = Vector2(92.0, BTN_H)
+	_mem_clear_btn.pressed.connect(_on_mem_clear_pressed)
+	row.add_child(_mem_clear_btn)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	var close_btn := _make_mini_btn("关闭", "")
+	close_btn.custom_minimum_size = Vector2(56.0, BTN_H)
+	close_btn.pressed.connect(_on_mem_close_pressed)
+	row.add_child(close_btn)
+
 func _sb(bg: Color, border: Color, mlr: float, radius: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
@@ -256,6 +356,10 @@ func _process(dt: float) -> void:
 		_status_hold -= dt
 		if _status_hold <= 0.0 and not _ai_active:
 			_set_status("")
+	if _mem_clear_armed > 0.0:
+		_mem_clear_armed -= dt
+		if _mem_clear_armed <= 0.0 and _mem_clear_btn != null:
+			_mem_clear_btn.text = "清空记忆"
 
 func _layout_row() -> void:
 	var w := clampf(size.x * 0.40, 320.0, 520.0)
@@ -274,11 +378,20 @@ func _layout_row() -> void:
 	var x := MARGIN_X if kb > 0.0 else size.x - MARGIN_X - w
 	_input_row.size = Vector2(w, BTN_H)
 	_input_row.position = Vector2(x, y)
+	# 记忆面板贴着输入行上方，宽度跟输入行一致
+	if _mem_panel != null and _mem_open:
+		_mem_label.custom_minimum_size = Vector2(maxf(180.0, w - 32.0), 0.0)
+		_mem_panel.size.x = w
+		var h := _mem_panel.get_combined_minimum_size().y
+		_mem_panel.size = Vector2(w, h)
+		_mem_panel.position = Vector2(x, maxf(8.0, y - h - 8.0))
 
-## 给 touch_pad / control_bar 判断触点是否落在输入框/发送按钮上
+## 给 touch_pad / control_bar 判断触点是否落在输入框/发送按钮/记忆面板上
 func blocks(pos: Vector2) -> bool:
 	if not _enabled or _input_row == null:
 		return false
+	if _mem_panel != null and _mem_open and _mem_panel.get_global_rect().has_point(pos):
+		return true
 	return _input_row.get_global_rect().grow(4.0).has_point(pos)
 
 func _on_edit_focus() -> void:
@@ -324,6 +437,8 @@ func _submit() -> void:
 	_send_text(text)
 
 func _send_text(text: String) -> void:
+	# 先把这句话当作对上一轮回复的反馈（明显在夸就记下，明显在嫌就不再这么说）
+	_eval_implicit_feedback(text)
 	_user_text = text
 	_model_text = ""
 	_cry_emitted = false
@@ -340,6 +455,8 @@ func _send_text(text: String) -> void:
 	if raw == "":
 		_set_status("")
 		return
+	# 先从玩家这句话里记下值得长期保存的信息（称呼 / 喜欢 / 讨厌 / “记住…”）
+	MemoryService.observe_user(raw, str(PetService.pet_id))
 	_start_generation(raw, text)
 
 func _start_generation(model_input: String, original_text: String) -> void:
@@ -367,6 +484,10 @@ func _build_prompt(user_text: String) -> String:
 		short_title = "白噪音"
 	var info: Dictionary = PetData.PETS.get(str(PetService.pet_id), PetData.PETS["dog"])
 	var pname := str(info.get("name", "宠物"))
+	# 越用越聪明：取与这句话相关的记忆 + 最多一条优质回复示例（仅中文输入注入）
+	var mem: Dictionary = {"note": "", "ex_u": "", "ex_a": ""}
+	if _has_chinese(user_text):
+		mem = MemoryService.recall(user_text, str(PetService.pet_id))
 	# 0.6B 小模型的回复语言主要跟着 system 提示词的语言走，不跟着玩家输入走：
 	# 英文 system + 中文提问 会回英文，所以按输入语种切换 system，语言才对得上
 	var sys_prompt := ""
@@ -390,7 +511,12 @@ func _build_prompt(user_text: String) -> String:
 					if typeof(ex) == TYPE_ARRAY and ex.size() >= 2:
 						sys_prompt += "例%d 玩家：%s → %s\n" % [idx, str(ex[0]), str(ex[1])]
 						idx += 1
-		user_part = "场景：" + short_title + "\n玩家对" + pname + "说：" + user_text
+		var note := str(mem.get("note", ""))
+		if note != "":
+			sys_prompt += "\n下面“你记得”里是玩家以前告诉过你的事：能对上就顺着用（是称呼就直接叫出名字，是喜欢、讨厌或过敏的事就顺着提一句），别忽略，也别生硬复述。"
+			user_part = "场景：" + short_title + "\n你记得：" + note + "\n玩家对" + pname + "说：" + user_text
+		else:
+			user_part = "场景：" + short_title + "\n玩家对" + pname + "说：" + user_text
 	else:
 		sys_prompt = (
 			str(info.get("prompt_en", "You are a gentle pet in a white noise game, walking with the player."))
@@ -404,7 +530,16 @@ func _build_prompt(user_text: String) -> String:
 			sys_prompt += " Sound rule: " + en_rule + " If you call, start with '" + str(info.get("cry_word_en", "")) + "' then your sentence."
 		user_part = "Scene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + user_text
 	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
+	var ex_u := str(mem.get("ex_u", ""))
+	var ex_a := str(mem.get("ex_a", ""))
+	if ex_u != "" and ex_a != "":
+		sys_prompt += "\n下面先放一轮以前玩家夸过的对话，只学它的语气和长短，别照抄原句。"
+	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
 	var out := "<|im_start|>system\n" + sys_prompt + "<|im_end|>\n"
+	# 优质回复示例：把玩家赞过的一问一答放在历史最前面，让 0.6B 照着那个口吻和长度说
+	if ex_u != "" and ex_a != "":
+		out += ("<|im_start|>user\n场景：" + short_title + "\n玩家对" + pname + "说：" + ex_u + "<|im_end|>\n"
+			+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ex_a + "<|im_end|>\n")
 	# 最近几轮对话：按字数预算从新到旧取，超了就丢最老的，保证当前提问一定塞得进 1024 上下文
 	if _hist.size() > 0:
 		var hist_block := ""
@@ -465,8 +600,9 @@ func _on_finished(text: String) -> void:
 	var final_text := _normalize_reply(text.strip_edges())
 	_ai_active = false
 	_set_status("")
-	if _is_valid_reply(final_text, _model_text):
+	if _is_valid_reply(final_text, _model_text) and not MemoryService.is_bad_reply(final_text):
 		_push_history(_model_text, final_text)
+		_last_turn = {"u": _model_text, "a": final_text, "pet": str(PetService.pet_id)}
 		LlmService._log("模型回复通过校验：%s" % final_text)
 		if "--debug-llm" in OS.get_cmdline_user_args():
 			print("[chat] 模型回复：%s" % final_text)
@@ -491,6 +627,8 @@ func _on_failed(reason: String) -> void:
 func _finish_with_fallback(text: String, _reason: String) -> void:
 	_ai_active = false
 	_hist.clear()
+	# 兜底话术不是模型说的，不参与赞/踩
+	_last_turn.clear()
 	if not _cry_emitted and (_cry_from_ai or _fallback_wants_cry(text)):
 		_emit_cry()
 	var reply := _pick_fallback(text)
@@ -733,6 +871,80 @@ func _set_status(text: String, hold: float = 0.0) -> void:
 		_edit.placeholder_text = text if text != "" else PLACEHOLDER
 	if _btn != null:
 		_btn.text = "…" if text != "" else "发送"
+
+# ---------- 越用越聪明：赞 / 踩 / 记忆面板 ----------
+
+func _on_like_pressed() -> void:
+	if _last_turn.is_empty():
+		_set_status("先和宠物聊一句吧", 2.0)
+		return
+	MemoryService.like(str(_last_turn.get("u", "")), str(_last_turn.get("a", "")), str(_last_turn.get("pet", "")))
+	_last_turn["rated"] = 1
+	_set_status("记住这句了", 2.0)
+
+func _on_dislike_pressed() -> void:
+	if _last_turn.is_empty():
+		_set_status("先和宠物聊一句吧", 2.0)
+		return
+	MemoryService.dislike(str(_last_turn.get("u", "")), str(_last_turn.get("a", "")), str(_last_turn.get("pet", "")))
+	_last_turn["rated"] = -1
+	_set_status("好，以后不这么说", 2.0)
+
+## 玩家下一句话如果是明显在夸 / 在嫌，就当作对上一轮回复的隐式反馈（手动赞踩过的不重复计）
+func _eval_implicit_feedback(text: String) -> void:
+	if _last_turn.is_empty():
+		return
+	if int(_last_turn.get("rated", 0)) != 0:
+		return
+	var u := str(_last_turn.get("u", ""))
+	var a := str(_last_turn.get("a", ""))
+	var pet := str(_last_turn.get("pet", ""))
+	if MemoryService.is_negative_feedback(text):
+		MemoryService.dislike(u, a, pet)
+		_last_turn["rated"] = -1
+	elif MemoryService.is_positive_feedback(text):
+		MemoryService.like(u, a, pet)
+		_last_turn["rated"] = 1
+
+func _on_mem_pressed() -> void:
+	if _mem_open:
+		_close_memory_panel()
+	else:
+		_mem_open = true
+		_refresh_memory_panel()
+
+func _refresh_memory_panel() -> void:
+	if _mem_panel == null:
+		return
+	_mem_label.text = MemoryService.summary()
+	_mem_panel.visible = _mem_open
+	_mem_clear_armed = 0.0
+	if _mem_clear_btn != null:
+		_mem_clear_btn.text = "清空记忆"
+
+func _close_memory_panel() -> void:
+	_mem_open = false
+	_mem_clear_armed = 0.0
+	if _mem_panel != null:
+		_mem_panel.visible = false
+	if _mem_clear_btn != null:
+		_mem_clear_btn.text = "清空记忆"
+
+func _on_mem_clear_pressed() -> void:
+	if _mem_clear_armed <= 0.0:
+		# 第一次点先变成确认态，3 秒内再点一次才真的清空
+		_mem_clear_armed = 3.0
+		if _mem_clear_btn != null:
+			_mem_clear_btn.text = "再点一次清空"
+		return
+	_mem_clear_armed = 0.0
+	MemoryService.clear_all()
+	_last_turn.erase("rated")
+	_refresh_memory_panel()
+	_set_status("都忘掉了", 2.0)
+
+func _on_mem_close_pressed() -> void:
+	_close_memory_panel()
 
 # ---------- 宠物叫声：AI 决定是否叫 + 真实录音回放 ----------
 
