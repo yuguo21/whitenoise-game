@@ -4,7 +4,7 @@ extends Control
 ## 由场景里的宠物用头顶对话框回复玩家（淡入淡出，见 pet.gd / pet_bubble.gd），不再是弹幕飘过
 ## 挂在公共 control_bar.gd 上，125 个场景自动生效；输入框区域让给键盘/按钮，其余不挡触摸
 ## 模型能力：prompt_format = "qwen3"，能读中文，中文直连模型不翻译，
-## 回复语言跟随玩家（说中文回中文、说英文回英文），兜底话术分中英两套
+## 回复语言跟随玩家（说中文回中文、说英文回英文）；不等时、不设超时、没有本地保底话术，一直等到模型回答完
 
 const PetData := preload("res://scripts/pet_service.gd")
 const BTN_H := 34.0
@@ -12,8 +12,7 @@ const MARGIN_X := 24.0
 const MARGIN_BOTTOM := 16.0
 ## 还原千问3-0.6B 原始用法：不带提示词后回复可能更长，输出上限放宽到 200 token，避免半句截断
 const MAX_TOKENS := 200
-## 等模型回复的最长时间（秒）：60 秒还没出才换本地话术
-const AI_WAIT_SEC := 60.0
+## 等模型回复不设时长上限：一直等到模型生成结束（LlmService 的 finished / failed 信号）
 ## 原始回复长度上限（字符）：不再限定 10~16 字一句话，模型说多长就原样显示
 const MAX_REPLY_CHARS := 400
 const PLACEHOLDER := "和宠物说点什么…"
@@ -21,91 +20,6 @@ const PLACEHOLDER := "和宠物说点什么…"
 const LOG_PATH := "user://chat_history.json"
 const LOG_MAX_ROUNDS := 300
 const LOG_SCROLL_H := 220.0
-
-const FALLBACKS_EN := {
-	"tired": [
-		"You have walked far. Take a slow breath and rest a while.",
-		"Let the sound carry you for a moment. You can slow down.",
-	],
-	"sleep": [
-		"Let the gentle noise rock you to sleep. Sweet dreams.",
-		"Close your eyes and let your thoughts drift away.",
-	],
-	"comfort": [
-		"I am right here with you. Take your time.",
-		"It is okay to feel this way. Be kind to yourself tonight.",
-	],
-	"hello": [
-		"Hi there, welcome to this quiet world.",
-		"Hello, I am here with you. Want to listen for a while?",
-	],
-	"thanks": [
-		"You are welcome. I am glad to keep you company.",
-		"No need to thank me. I am happy you are here.",
-	],
-	"pretty": [
-		"It is beautiful here, isn't it? Stay a little longer.",
-		"You found its loveliest side. Keep this moment.",
-	],
-	"encourage": [
-		"Keep going. You are stronger than you think.",
-		"One step at a time. You are doing great.",
-	],
-	"sound": [
-		"Set the volume to where it feels most comfortable.",
-		"Every path sounds a little different. Listen slowly.",
-	],
-	"generic": [
-		"Walk slowly. The sound will stay with you.",
-		"The night wind is soft. Let your mind rest here.",
-		"I am listening. Say a little more if you like.",
-		"Step by step, the noise inside grows quieter.",
-		"May this quiet sound treat you gently tonight.",
-	],
-}
-
-## 中文兜底话术：仅"能读中文"的模型（prompt_format=qwen3）+ 玩家说中文时使用
-const FALLBACKS_ZH := {
-	"tired": [
-		"走了这么远，慢一点呼吸，歇一会儿吧。",
-		"让声音托着你，今天可以放松一点。",
-	],
-	"sleep": [
-		"让这点声音轻轻摇着你，好好睡一觉。",
-		"闭上眼睛，让念头慢慢飘走。",
-	],
-	"comfort": [
-		"我就在这儿陪着你，不用急。",
-		"这样难受也没关系，对自己温柔一点。",
-	],
-	"hello": [
-		"你好呀，欢迎来到这个安静的世界。",
-		"在的，我陪你听一会儿，好吗？",
-	],
-	"thanks": [
-		"不用谢，能陪着你就好。",
-		"不客气，你愿意来我就很高兴。",
-	],
-	"pretty": [
-		"这里确实很美，再多待一会儿吧。",
-		"你发现了它最好看的一面，记住这一刻。",
-	],
-	"encourage": [
-		"继续走吧，你比自己以为的更强。",
-		"一步一步来，你已经做得很好了。",
-	],
-	"sound": [
-		"把音量调到你觉得最舒服的位置。",
-		"每条路的声音都不太一样，慢慢听。",
-	],
-	"generic": [
-		"慢慢走，声音会一直陪着你。",
-		"夜里的风很轻，让心在这儿歇一歇。",
-		"我在听，想说什么都可以。",
-		"一步一步，心里的噪音会安静下来。",
-		"愿这点声音今晚对你温柔一点。",
-	],
-}
 
 var font: SystemFont
 var _edit: LineEdit
@@ -128,14 +42,11 @@ var _greeted := false
 var _user_text := ""
 var _model_text := ""  # 实际喂给模型的文本（qwen3 下就是玩家原文）
 var _ai_active := false
-var _ai_elapsed := 0.0
 var _ai_buf := ""
 var _ai_token := 0
 var _status_hold := 0.0
 
-var _last_fallback := ""
 var _cry_emitted := false
-var _cry_from_ai := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -344,14 +255,6 @@ func _process(dt: float) -> void:
 	if not _enabled:
 		return
 	_layout_row()
-	# 生成超时兜底：模型/线程异常卡住时不让玩家一直等，超时后改用本地话术
-	if _ai_active:
-		_ai_elapsed += dt
-		if _ai_elapsed > AI_WAIT_SEC:
-			_ai_active = false
-			LlmService.cancel()
-			LlmService._log("生成超时（>%ds），改用本地话术" % int(AI_WAIT_SEC))
-			_finish_with_fallback(_user_text, "超时")
 	if _status_hold > 0.0:
 		_status_hold -= dt
 		if _status_hold <= 0.0 and not _ai_active:
@@ -450,13 +353,11 @@ func _send_text(text: String) -> void:
 	_user_text = text
 	_model_text = ""
 	_cry_emitted = false
-	_cry_from_ai = false
 	# 上一轮还在生成就先停掉，按最新一条消息回复
 	if LlmService.is_busy():
 		LlmService.cancel()
 	_ai_token += 1
 	_ai_active = false
-	_ai_elapsed = 0.0
 	_ai_buf = ""
 	# 中文消息原样直连模型，不做翻译
 	var raw := _clean_input(text)
@@ -469,19 +370,17 @@ func _start_generation(model_input: String, original_text: String) -> void:
 	_user_text = original_text
 	_model_text = model_input
 	_ai_active = true
-	_ai_elapsed = 0.0
 	_ai_buf = ""
-	_set_status("宠物正在想…", AI_WAIT_SEC)
+	# 不设倒计时：状态一直显示到模型回答完，或者启动/推理失败为止
+	_set_status("宠物正在想…")
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_reset"):
 		pet.chat_reset()
 	var prompt := _build_prompt(model_input)
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 发送给模型：%s" % model_input)
-	var ok := LlmService.start(prompt, MAX_TOKENS)
-	# start 失败时 LlmService 已同步发出 failed 信号并走过 _on_failed 兜底，这里不要重复回复
-	if not ok and _ai_active:
-		_finish_with_fallback(original_text, "启动失败")
+	# start 失败时 LlmService 会同步发出 failed 信号，由 _on_failed 结束等待；不做本地兜底回复
+	LlmService.start(prompt, MAX_TOKENS)
 
 ## 千问3-0.6B 原始用法：不带任何提示词，只把玩家原话放进官方 ChatML 的 user 消息；
 ## assistant 后空 think 块保持关闭思考模式，直接出正文（沿用“关闭思考”的设置）
@@ -519,29 +418,24 @@ func _on_finished(text: String) -> void:
 			pet.chat_finish(final_text)
 		_record_round(final_text)
 	else:
-		LlmService._log("模型回复未通过校验：%s（改用本地话术）" % final_text)
-		if "--debug-llm" in OS.get_cmdline_user_args():
-			print("[chat] 模型回复未通过校验（%s），使用本地话术兜底" % final_text)
-		_finish_with_fallback(_user_text, "校验未通过")
+		_end_no_reply("回复未通过校验：%s" % final_text)
 
 func _on_failed(reason: String) -> void:
 	if not _enabled or not _ai_active:
 		return
 	_ai_active = false
-	LlmService._log("模型调用失败：%s（改用本地话术）" % reason)
-	if "--debug-llm" in OS.get_cmdline_user_args():
-		print("[chat] 模型失败：%s" % reason)
-	_finish_with_fallback(_user_text, reason)
+	_end_no_reply("模型调用失败：%s" % reason)
 
-func _finish_with_fallback(text: String, _reason: String) -> void:
+## 模型没给出可用回复时（启动失败 / 推理失败 / 回复未通过校验）：只结束等待，
+## 不输出任何本地保底话术，也不把这一轮写进聊天记录
+func _end_no_reply(reason: String) -> void:
 	_ai_active = false
-	if not _cry_emitted and (_cry_from_ai or _fallback_wants_cry(text)):
-		_emit_cry()
-	var reply := _pick_fallback(text)
+	LlmService._log("本轮无回复：" + reason)
+	if "--debug-llm" in OS.get_cmdline_user_args():
+		print("[chat] 本轮无回复：%s" % reason)
 	var pet := _pet()
-	if pet != null and pet.has_method("chat_finish"):
-		pet.chat_finish(reply)
-	_record_round(reply)
+	if pet != null and pet.has_method("cancel_speech"):
+		pet.cancel_speech()
 	_set_status("")
 
 ## 回复质量校验：不限语种，只挡复读、模板标记、照抄提示词、连字乱码、残缺标点
@@ -639,92 +533,8 @@ func _normalize_reply_any(s: String) -> String:
 	out = out.replace("<think>", "").replace("</think>", "")
 	return _collapse_same_punct(out).strip_edges()
 
-func _has_chinese(text: String) -> bool:
-	for i in text.length():
-		var c := text.unicode_at(i)
-		if (c >= 0x4e00 and c <= 0x9fff) or (c >= 0x3400 and c <= 0x4dbf):
-			return true
-	return false
-
 func _normalize_reply(s: String) -> String:
 	return _normalize_reply_any(s)
-
-## 本地兜底话术：玩家说中文用中文话术，说英文用英文话术
-func _pick_fallback(user_text: String) -> String:
-	var key := _fallback_key(user_text)
-	if key == "generic" and _model_text != "" and _model_text != user_text:
-		key = _fallback_key(_model_text)
-	var src: Dictionary = FALLBACKS_ZH if _has_chinese(user_text) else FALLBACKS_EN
-	var pool: Array = src.get(key, src["generic"])
-	var line := ""
-	for attempt in 4:
-		var cand: String = str(pool[randi() % pool.size()])
-		if cand != _last_fallback:
-			line = cand
-			break
-	if line == "":
-		line = str(pool[0])
-	_last_fallback = line
-	return line
-
-func _fallback_key(user_text: String) -> String:
-	var key := "generic"
-	var t := user_text.to_lower()
-	if _has_word(t, ["tired", "sleepy", "exhausted", "weary", "rest", "tiring"]):
-		key = "tired"
-	elif _has_word(t, ["sleep", "insomnia", "night", "dream", "bed", "awake"]):
-		key = "sleep"
-	elif _has_word(t, ["sad", "worry", "worried", "anxious", "anxiety", "stress", "stressed", "afraid", "scared", "lonely", "cry", "upset", "lost"]):
-		key = "comfort"
-	elif _has_word(t, ["hello", "hi", "hey", "morning", "evening", "there"]):
-		key = "hello"
-	elif _has_word(t, ["thank", "thanks", "thx"]):
-		key = "thanks"
-	elif _has_word(t, ["beautiful", "pretty", "nice", "love", "like", "amazing", "lovely", "cool"]):
-		key = "pretty"
-	elif _has_word(t, ["exam", "work", "try", "hard", "cheer", "encourage", "fighting"]) or t.contains("keep going"):
-		key = "encourage"
-	elif _has_word(t, ["sound", "music", "audio", "listen", "volume", "preset", "noise", "song"]):
-		key = "sound"
-	elif _has_any(t, ["累", "困", "疲", "辛苦", "乏"]):
-		key = "tired"
-	elif _has_any(t, ["睡", "失眠", "晚安", "夜", "梦"]):
-		key = "sleep"
-	elif _has_any(t, ["难过", "伤心", "害怕", "怕", "焦虑", "烦", "压力", "哭", "孤单", "孤独"]):
-		key = "comfort"
-	elif _has_any(t, ["你好", "嗨", "在吗", "哈喽"]):
-		key = "hello"
-	elif _has_any(t, ["谢谢", "感谢", "多谢"]):
-		key = "thanks"
-	elif _has_any(t, ["好看", "漂亮", "美", "喜欢", "好听"]):
-		key = "pretty"
-	elif _has_any(t, ["加油", "考试", "工作", "努力", "坚持", "打气"]):
-		key = "encourage"
-	elif _has_any(t, ["声音", "音乐", "听", "预设", "调音", "音量", "白噪音"]):
-		key = "sound"
-	return key
-
-func _has_any(text: String, words: Array) -> bool:
-	var lower := text.to_lower()
-	for w in words:
-		if lower.contains(str(w)):
-			return true
-	return false
-
-## 英文按整词匹配，避免 hi 命中 this / which 之类
-func _has_word(text_lower: String, words: Array) -> bool:
-	var cleaned := ""
-	for i in text_lower.length():
-		var c := text_lower.unicode_at(i)
-		if (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 39:
-			cleaned += char(c)
-		else:
-			cleaned += " "
-	var tokens := cleaned.split(" ", false)
-	for w in words:
-		if tokens.has(str(w).to_lower()):
-			return true
-	return false
 
 ## 当前场景里的宠物节点（由 control_bar.gd 创建，加入 "pet" 组）
 func _pet() -> Node:
@@ -986,7 +796,6 @@ func _check_ai_cry(visible_text: String) -> void:
 		return
 	var info: Dictionary = PetData.PETS.get(str(PetService.pet_id), {})
 	if _starts_with_cry(visible_text, info):
-		_cry_from_ai = true
 		_cry_emitted = true
 		if "--debug-pet" in OS.get_cmdline_user_args():
 			print("[chat] AI 决定让%s叫一声" % str(info.get("name", "宠物")))
@@ -996,25 +805,3 @@ func _emit_cry() -> void:
 	var pet := _pet()
 	if pet != null and pet.has_method("play_cry"):
 		pet.play_cry()
-
-## 模型不可用/回复校验失败时的本地兜底：玩家明确让它叫，或命中各自的叫点关键词
-func _fallback_wants_cry(user_text: String) -> bool:
-	var t := user_text.to_lower()
-	if _has_any(t, ["叫一声", "叫一下", "叫叫", "来一声", "学叫", "叫声", "汪", "喵", "哼唧", "呦"]):
-		return true
-	if _has_any(t, ["累", "困", "难过", "伤心", "失眠", "压力", "哭", "烦", "害怕", "孤单"]):
-		return false
-	match str(PetService.pet_id):
-		"dog":
-			return _has_any(t, ["小狗", "你好", "嗨", "哈喽", "在吗", "早安", "早上好", "晚上好", "晚安", "谢谢", "可爱", "乖", "棒", "开心", "高兴", "喜欢"]) \
-				or _has_word(t, ["hi", "hello", "hey", "good", "great", "happy", "thanks", "thank"])
-		"cat":
-			return _has_any(t, ["可爱", "乖", "漂亮", "好看", "喜欢", "爱你", "在吗"]) \
-				or _has_word(t, ["cute", "pretty", "love", "like", "meow"])
-		"pig":
-			return _has_any(t, ["吃", "饿", "饭", "零食", "夜宵", "好吃", "肚子"]) \
-				or _has_word(t, ["eat", "food", "hungry", "snack", "dinner", "lunch"])
-		"deer":
-			return _has_any(t, ["你好", "嗨", "在吗", "谢谢", "晚安", "再见", "早安", "早上好", "辛苦"]) \
-				or _has_word(t, ["hello", "hi", "hey", "thanks", "thank", "goodnight", "bye", "morning"])
-	return false
