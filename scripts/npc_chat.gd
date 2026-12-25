@@ -17,6 +17,10 @@ const AI_WAIT_SEC := 60.0
 ## 原始回复长度上限（字符）：不再限定 10~16 字一句话，模型说多长就原样显示
 const MAX_REPLY_CHARS := 400
 const PLACEHOLDER := "和宠物说点什么…"
+## 聊天记录持久化：存在手机应用私有目录，重启不丢；最多保留最近 LOG_MAX_ROUNDS 轮
+const LOG_PATH := "user://chat_history.json"
+const LOG_MAX_ROUNDS := 300
+const LOG_SCROLL_H := 220.0
 
 const FALLBACKS_EN := {
 	"tired": [
@@ -108,6 +112,17 @@ var _edit: LineEdit
 var _btn: Button
 var _input_row: HBoxContainer
 
+# 聊天记录面板
+var _log: Array = []          # [{"t": unix, "pet": "dog", "u": 玩家原话, "a": 宠物回复}]
+var _log_btn: Button
+var _log_panel: PanelContainer
+var _log_scroll: ScrollContainer
+var _log_list: VBoxContainer
+var _log_open := false
+var _log_clear_btn: Button
+var _log_clear_armed := 0.0
+var _log_wrap_w := 0.0
+
 var _enabled := false
 var _greeted := false
 var _user_text := ""
@@ -127,6 +142,7 @@ func _ready() -> void:
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
 
+	_load_log()
 	_build_input_row()
 	LlmService.chunk.connect(_on_chunk)
 	LlmService.finished.connect(_on_finished)
@@ -157,6 +173,7 @@ func set_enabled(on: bool) -> void:
 	_enabled = on
 	visible = on
 	if not on:
+		_close_log_panel()
 		if _edit != null and _edit.has_focus():
 			_edit.release_focus()
 		LlmService.typing = false
@@ -174,6 +191,7 @@ func set_enabled(on: bool) -> void:
 			_greet()
 
 func _on_pet_changed() -> void:
+	_close_log_panel()
 	var on := _want_enabled()
 	set_enabled(on)
 	if on:
@@ -210,6 +228,22 @@ func _build_input_row() -> void:
 	_edit.focus_exited.connect(_on_edit_blur)
 	_input_row.add_child(_edit)
 
+	_log_btn = Button.new()
+	_log_btn.text = "记录"
+	_log_btn.tooltip_text = "看看你和宠物都说了什么"
+	_log_btn.focus_mode = Control.FOCUS_NONE
+	_log_btn.custom_minimum_size = Vector2(52.0, BTN_H)
+	_log_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_log_btn.add_theme_font_override("font", font)
+	_log_btn.add_theme_font_size_override("font_size", 14)
+	_log_btn.add_theme_stylebox_override("normal", _sb(Color(0.08, 0.12, 0.17, 0.84), Color(0.28, 0.38, 0.50, 0.90), 8.0, 4.0))
+	_log_btn.add_theme_stylebox_override("hover", _sb(Color(0.12, 0.20, 0.28, 0.94), Color(0.45, 0.68, 0.92, 0.95), 8.0, 4.0))
+	_log_btn.add_theme_stylebox_override("pressed", _sb(Color(0.16, 0.30, 0.44, 0.96), Color(0.62, 0.86, 1.0), 8.0, 4.0))
+	_log_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_log_btn.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+	_log_btn.pressed.connect(_on_log_pressed)
+	_input_row.add_child(_log_btn)
+
 	_btn = Button.new()
 	_btn.text = "发送"
 	_btn.focus_mode = Control.FOCUS_NONE
@@ -225,6 +259,74 @@ func _build_input_row() -> void:
 	_btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 	_btn.pressed.connect(_on_send_pressed)
 	_input_row.add_child(_btn)
+
+	_build_log_panel()
+
+func _build_log_panel() -> void:
+	_log_panel = PanelContainer.new()
+	_log_panel.visible = false
+	_log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.07, 0.10, 0.95)
+	sb.border_color = Color(0.30, 0.44, 0.60, 0.90)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_bottom = 10.0
+	_log_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_log_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_log_panel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "聊天记录"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", font)
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
+	head.add_child(title)
+	_log_clear_btn = _make_small_btn("清空", "点两次清空全部聊天记录", 76.0)
+	_log_clear_btn.pressed.connect(_on_log_clear_pressed)
+	head.add_child(_log_clear_btn)
+	var close_btn := _make_small_btn("关闭", "", 56.0)
+	close_btn.pressed.connect(_on_log_close_pressed)
+	head.add_child(close_btn)
+
+	_log_scroll = ScrollContainer.new()
+	_log_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_log_scroll.custom_minimum_size = Vector2(240.0, LOG_SCROLL_H)
+	vb.add_child(_log_scroll)
+
+	_log_list = VBoxContainer.new()
+	_log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_list.add_theme_constant_override("separation", 3)
+	_log_scroll.add_child(_log_list)
+
+func _make_small_btn(label: String, tip: String, min_w: float) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(min_w, BTN_H)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_stylebox_override("normal", _sb(Color(0.08, 0.12, 0.17, 0.84), Color(0.28, 0.38, 0.50, 0.90), 6.0, 6.0))
+	b.add_theme_stylebox_override("hover", _sb(Color(0.12, 0.20, 0.28, 0.94), Color(0.45, 0.68, 0.92, 0.95), 6.0, 6.0))
+	b.add_theme_stylebox_override("pressed", _sb(Color(0.16, 0.30, 0.44, 0.96), Color(0.62, 0.86, 1.0), 8.0, 6.0))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+	return b
 
 func _sb(bg: Color, border: Color, mlr: float, radius: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -254,6 +356,10 @@ func _process(dt: float) -> void:
 		_status_hold -= dt
 		if _status_hold <= 0.0 and not _ai_active:
 			_set_status("")
+	if _log_clear_armed > 0.0:
+		_log_clear_armed -= dt
+		if _log_clear_armed <= 0.0 and _log_clear_btn != null:
+			_log_clear_btn.text = "清空"
 
 func _layout_row() -> void:
 	var w := clampf(size.x * 0.40, 320.0, 520.0)
@@ -272,11 +378,26 @@ func _layout_row() -> void:
 	var x := MARGIN_X if kb > 0.0 else size.x - MARGIN_X - w
 	_input_row.size = Vector2(w, BTN_H)
 	_input_row.position = Vector2(x, y)
+	# 聊天记录面板贴着输入行上方，和输入行同宽，最大高度不超过屏幕的 60%
+	if _log_panel != null and _log_open:
+		var pw := w
+		var avail := maxf(120.0, y - 16.0)
+		var ph := minf(avail, maxf(LOG_SCROLL_H + 62.0, size.y * 0.6))
+		_log_scroll.custom_minimum_size = Vector2(maxf(200.0, pw - 24.0), maxf(80.0, ph - 62.0))
+		_log_panel.custom_minimum_size = Vector2(pw, 0.0)
+		_log_panel.size = Vector2(pw, ph)
+		_log_panel.position = Vector2(x, maxf(8.0, y - ph - 8.0))
+		var wrap_w := maxf(180.0, pw - 44.0)
+		if absf(wrap_w - _log_wrap_w) > 1.0:
+			_log_wrap_w = wrap_w
+			_apply_log_wrap()
 
-## 给 touch_pad / control_bar 判断触点是否落在输入框/发送按钮上
+## 给 touch_pad / control_bar 判断触点是否落在输入框/发送按钮/聊天记录面板上
 func blocks(pos: Vector2) -> bool:
 	if not _enabled or _input_row == null:
 		return false
+	if _log_panel != null and _log_open and _log_panel.get_global_rect().has_point(pos):
+		return true
 	return _input_row.get_global_rect().grow(4.0).has_point(pos)
 
 func _on_edit_focus() -> void:
@@ -287,6 +408,10 @@ func _on_edit_blur() -> void:
 	LlmService.typing = false
 
 func _input(event: InputEvent) -> void:
+	if _enabled and _log_open and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_close_log_panel()
+		get_viewport().set_input_as_handled()
+		return
 	# 手机端：点输入框以外的地方收起键盘并释放焦点（这一次触摸继续交给摇杆/按钮）
 	if not _enabled or not LlmService.typing:
 		return
@@ -392,6 +517,7 @@ func _on_finished(text: String) -> void:
 		var pet := _pet()
 		if pet != null and pet.has_method("chat_finish"):
 			pet.chat_finish(final_text)
+		_record_round(final_text)
 	else:
 		LlmService._log("模型回复未通过校验：%s（改用本地话术）" % final_text)
 		if "--debug-llm" in OS.get_cmdline_user_args():
@@ -415,6 +541,7 @@ func _finish_with_fallback(text: String, _reason: String) -> void:
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_finish"):
 		pet.chat_finish(reply)
+	_record_round(reply)
 	_set_status("")
 
 ## 回复质量校验：不限语种，只挡复读、模板标记、照抄提示词、连字乱码、残缺标点
@@ -650,6 +777,172 @@ func _set_status(text: String, hold: float = 0.0) -> void:
 		_edit.placeholder_text = text if text != "" else PLACEHOLDER
 	if _btn != null:
 		_btn.text = "…" if text != "" else "发送"
+
+# ---------- 聊天记录：持久化 + 查看面板 ----------
+
+## 把本题玩家原话和宠物回复写进内存与 user://chat_history.json
+func _record_round(reply: String) -> void:
+	var u := _user_text.strip_edges()
+	var a := reply.strip_edges()
+	if u == "" or a == "":
+		return
+	_log.append({
+		"t": int(Time.get_unix_time_from_system()),
+		"pet": str(PetService.pet_id),
+		"u": u.substr(0, 120),
+		"a": a.substr(0, MAX_REPLY_CHARS),
+	})
+	while _log.size() > LOG_MAX_ROUNDS:
+		_log.pop_front()
+	_save_log()
+	if _log_open:
+		_refresh_log_panel(true)
+
+func _load_log() -> void:
+	_log.clear()
+	if not FileAccess.file_exists(LOG_PATH):
+		return
+	var f := FileAccess.open(LOG_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt := f.get_as_text()
+	f.close()
+	var j := JSON.new()
+	if j.parse(txt) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return
+	var parsed: Dictionary = j.data
+	var arr = parsed.get("rounds", [])
+	if typeof(arr) != TYPE_ARRAY:
+		return
+	for it in arr:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var u := str(it.get("u", "")).strip_edges()
+		var a := str(it.get("a", "")).strip_edges()
+		if u == "" or a == "":
+			continue
+		_log.append({
+			"t": int(it.get("t", 0)),
+			"pet": str(it.get("pet", "dog")),
+			"u": u.substr(0, 120),
+			"a": a.substr(0, MAX_REPLY_CHARS),
+		})
+	while _log.size() > LOG_MAX_ROUNDS:
+		_log.pop_front()
+
+func _save_log() -> void:
+	var f := FileAccess.open(LOG_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"version": 1, "rounds": _log}))
+	f.close()
+
+func _on_log_pressed() -> void:
+	if _log_open:
+		_close_log_panel()
+		return
+	# 打开面板时收起键盘，避免挡着列表
+	if _edit != null:
+		_edit.release_focus()
+	LlmService.typing = false
+	DisplayServer.virtual_keyboard_hide()
+	_log_open = true
+	_refresh_log_panel(true)
+	if _log_panel != null:
+		_log_panel.visible = true
+
+func _close_log_panel() -> void:
+	_log_open = false
+	_log_clear_armed = 0.0
+	if _log_clear_btn != null:
+		_log_clear_btn.text = "清空"
+	if _log_panel != null:
+		_log_panel.visible = false
+
+func _on_log_close_pressed() -> void:
+	_close_log_panel()
+
+## 重建聊天记录列表；to_bottom=true 时滚到最新一条
+func _refresh_log_panel(to_bottom: bool = false) -> void:
+	if _log_list == null or _log_panel == null:
+		return
+	for c in _log_list.get_children():
+		c.queue_free()
+	_log_clear_armed = 0.0
+	if _log_clear_btn != null:
+		_log_clear_btn.text = "清空"
+	if _log.is_empty():
+		var empty := Label.new()
+		empty.text = "还没有聊天记录，去和宠物说句话吧。"
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.add_theme_font_override("font", font)
+		empty.add_theme_font_size_override("font_size", 13)
+		empty.add_theme_color_override("font_color", Color(0.60, 0.68, 0.78))
+		_log_list.add_child(empty)
+	else:
+		for item in _log:
+			_log_list.add_child(_make_log_round(item))
+	if to_bottom:
+		_scroll_log_to_bottom()
+
+func _scroll_log_to_bottom() -> void:
+	if _log_scroll == null or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if _log_scroll != null and is_instance_valid(_log_scroll):
+		var bar := _log_scroll.get_v_scroll_bar()
+		if bar != null:
+			_log_scroll.scroll_vertical = int(bar.max_value)
+
+## 一轮对话：上面“你：…”，下面“{宠物名}：…”
+func _make_log_round(item: Dictionary) -> VBoxContainer:
+	var pet_id := str(item.get("pet", "dog"))
+	var info: Dictionary = PetData.PETS.get(pet_id, {})
+	var pet_name := str(info.get("name", "宠物"))
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 2)
+	box.add_child(_make_log_line("你：" + str(item.get("u", "")), Color(0.80, 0.90, 1.0), _log_fit_w()))
+	box.add_child(_make_log_line(pet_name + "：" + str(item.get("a", "")), Color(0.84, 0.88, 0.94), _log_fit_w()))
+	return box
+
+func _log_fit_w() -> float:
+	if _log_wrap_w > 0.0:
+		return _log_wrap_w
+	return maxf(180.0, _log_scroll.custom_minimum_size.x - 44.0 if _log_scroll != null else 220.0)
+
+## 面板宽度变化时同步每条记录的换行宽度
+func _apply_log_wrap() -> void:
+	if _log_list == null or _log_wrap_w <= 0.0:
+		return
+	for box in _log_list.get_children():
+		if box is VBoxContainer:
+			for lb in box.get_children():
+				if lb is Label:
+					lb.custom_minimum_size.x = _log_wrap_w
+
+func _make_log_line(text: String, col: Color, wrap_w: float) -> Label:
+	var lb := Label.new()
+	lb.text = text
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.custom_minimum_size = Vector2(wrap_w, 0.0)
+	lb.add_theme_font_override("font", font)
+	lb.add_theme_font_size_override("font_size", 13)
+	lb.add_theme_color_override("font_color", col)
+	return lb
+
+func _on_log_clear_pressed() -> void:
+	if _log_clear_armed <= 0.0:
+		# 第一次点先变成确认态，3 秒内再点一次才真的清空
+		_log_clear_armed = 3.0
+		if _log_clear_btn != null:
+			_log_clear_btn.text = "再点一次清空"
+		return
+	_log_clear_armed = 0.0
+	_log.clear()
+	_save_log()
+	_refresh_log_panel()
+	_set_status("聊天记录已清空", 2.0)
 
 # ---------- 宠物叫声：AI 决定是否叫 + 真实录音回放 ----------
 
