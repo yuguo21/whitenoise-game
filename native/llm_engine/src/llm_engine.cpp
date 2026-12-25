@@ -212,7 +212,6 @@ void LLMEngine::_worker(std::string prompt, int max_tokens, float temp, float to
 	const auto t0 = std::chrono::steady_clock::now();
 	std::string pending; // 跨 token 的半个汉字先留在这里
 	std::string error;
-	bool stopped_by_newline = false;
 
 	const llama_vocab *vocab = llama_model_get_vocab(_model);
 
@@ -301,26 +300,15 @@ void LLMEngine::_worker(std::string prompt, int max_tokens, float temp, float to
 				const int32_t np = llama_token_to_piece(vocab, id, buf, (int32_t)sizeof(buf), 0, true);
 				if (np > 0) {
 					pending.append(buf, (size_t)np);
-					// 遇到换行就停（弹幕只要一行）
-					const size_t nl = pending.find('\n');
-					if (nl != std::string::npos) {
-						pending.resize(nl);
-						if (!pending.empty()) {
-							// 末尾可能有半个 UTF-8，交给完整长度裁一下
-							const size_t ok = utf8_complete_bytes(pending);
-							_push_output(pending.substr(0, ok));
-						}
-						pending.clear();
-						stopped_by_newline = true;
-					} else {
-						const size_t ok = utf8_complete_bytes(pending);
-						if (ok > 0) {
-							_push_output(pending.substr(0, ok));
-							pending.erase(0, ok);
-						}
+					// 不再遇到换行就停：讲故事等长回复可以跨段输出，直到自然结束或达到 max_tokens；
+					// 换行/制表等控制符由 Godot 端显示时统一转成空格
+					const size_t ok = utf8_complete_bytes(pending);
+					if (ok > 0) {
+						_push_output(pending.substr(0, ok));
+						pending.erase(0, ok);
 					}
 				}
-				if (stopped_by_newline || i == max_tokens - 1) {
+				if (i == max_tokens - 1) {
 					break;
 				}
 				batch_set_tokens(batch, &id, 1, n_pos);

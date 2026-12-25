@@ -391,16 +391,21 @@ func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
 	_ai_buf += text
-	_check_ai_cry(_visible_text(_ai_buf))
-	# 不限语种，只挡控制符与对话模板标记
-	for i in _ai_buf.length():
-		if _ai_buf.unicode_at(i) < 32:
-			return
-	if _ai_buf.contains("<|") or _ai_buf.contains("<think") or _ai_buf.contains("im_start"):
+	var shown := _visible_text(_ai_buf)
+	_check_ai_cry(shown)
+	# 不限语种，只挡对话模板标记；换行/制表等控制符在气泡里显示成空格（长回复可跨段）
+	var clean := ""
+	for i in shown.length():
+		var c := shown.unicode_at(i)
+		if c == 9 or c == 10 or c == 13:
+			clean += " "
+		elif c >= 32:
+			clean += char(c)
+	if clean.contains("<|") or clean.contains("im_start"):
 		return
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_stream"):
-		pet.chat_stream(_ai_buf.strip_edges())
+		pet.chat_stream(clean.strip_edges())
 
 func _on_finished(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
