@@ -20,6 +20,11 @@ const PLACEHOLDER := "和宠物说点什么…"
 const LOG_PATH := "user://chat_history.json"
 const LOG_MAX_ROUNDS := 300
 const LOG_SCROLL_H := 220.0
+## 玩家自定义人设：四种宠物各一份，存在本地 JSON；聊天时作为 system 消息发给模型，留空则退回裸聊天
+const PERSONA_PATH := "user://persona.json"
+const PERSONA_MAX_CHARS := 300
+const PERSONA_PLACEHOLDER := "例如：你是豆豆，一只陪玩家夜里散步的小狗。说话短、口语，句尾常带「汪！」，不讲大道理，玩家累了先安慰。"
+const PERSONA_HINT_DEFAULT := "写给这只宠物的人设，聊天时会作为系统设定发给模型；留空则按原始方式聊天。"
 
 var font: SystemFont
 var _edit: LineEdit
@@ -36,6 +41,15 @@ var _log_open := false
 var _log_clear_btn: Button
 var _log_clear_armed := 0.0
 var _log_wrap_w := 0.0
+
+# 人设面板
+var _personas: Dictionary = {}   # {"dog": "...", "cat": "...", "pig": "...", "deer": "..."}
+var _persona_btn: Button
+var _persona_panel: PanelContainer
+var _persona_title: Label
+var _persona_edit: TextEdit
+var _persona_hint: Label
+var _persona_open := false
 
 var _enabled := false
 var _greeted := false
@@ -54,6 +68,7 @@ func _ready() -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
 
 	_load_log()
+	_load_personas()
 	_build_input_row()
 	LlmService.chunk.connect(_on_chunk)
 	LlmService.finished.connect(_on_finished)
@@ -85,6 +100,7 @@ func set_enabled(on: bool) -> void:
 	visible = on
 	if not on:
 		_close_log_panel()
+		_close_persona_panel()
 		if _edit != null and _edit.has_focus():
 			_edit.release_focus()
 		LlmService.typing = false
@@ -103,6 +119,7 @@ func set_enabled(on: bool) -> void:
 
 func _on_pet_changed() -> void:
 	_close_log_panel()
+	_close_persona_panel()
 	var on := _want_enabled()
 	set_enabled(on)
 	if on:
@@ -139,11 +156,27 @@ func _build_input_row() -> void:
 	_edit.focus_exited.connect(_on_edit_blur)
 	_input_row.add_child(_edit)
 
+	_persona_btn = Button.new()
+	_persona_btn.text = "人设"
+	_persona_btn.tooltip_text = "给这只宠物写一份属于你的人设"
+	_persona_btn.focus_mode = Control.FOCUS_NONE
+	_persona_btn.custom_minimum_size = Vector2(46.0, BTN_H)
+	_persona_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_persona_btn.add_theme_font_override("font", font)
+	_persona_btn.add_theme_font_size_override("font_size", 14)
+	_persona_btn.add_theme_stylebox_override("normal", _sb(Color(0.08, 0.12, 0.17, 0.84), Color(0.28, 0.38, 0.50, 0.90), 8.0, 4.0))
+	_persona_btn.add_theme_stylebox_override("hover", _sb(Color(0.12, 0.20, 0.28, 0.94), Color(0.45, 0.68, 0.92, 0.95), 8.0, 4.0))
+	_persona_btn.add_theme_stylebox_override("pressed", _sb(Color(0.16, 0.30, 0.44, 0.96), Color(0.62, 0.86, 1.0), 8.0, 4.0))
+	_persona_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_persona_btn.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+	_persona_btn.pressed.connect(_on_persona_pressed)
+	_input_row.add_child(_persona_btn)
+
 	_log_btn = Button.new()
 	_log_btn.text = "记录"
 	_log_btn.tooltip_text = "看看你和宠物都说了什么"
 	_log_btn.focus_mode = Control.FOCUS_NONE
-	_log_btn.custom_minimum_size = Vector2(52.0, BTN_H)
+	_log_btn.custom_minimum_size = Vector2(46.0, BTN_H)
 	_log_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_log_btn.add_theme_font_override("font", font)
 	_log_btn.add_theme_font_size_override("font_size", 14)
@@ -158,7 +191,7 @@ func _build_input_row() -> void:
 	_btn = Button.new()
 	_btn.text = "发送"
 	_btn.focus_mode = Control.FOCUS_NONE
-	_btn.custom_minimum_size = Vector2(68.0, BTN_H)
+	_btn.custom_minimum_size = Vector2(60.0, BTN_H)
 	_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_btn.add_theme_font_override("font", font)
 	_btn.add_theme_font_size_override("font_size", 14)
@@ -172,6 +205,84 @@ func _build_input_row() -> void:
 	_input_row.add_child(_btn)
 
 	_build_log_panel()
+	_build_persona_panel()
+
+func _build_persona_panel() -> void:
+	_persona_panel = PanelContainer.new()
+	_persona_panel.visible = false
+	_persona_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.07, 0.10, 0.95)
+	sb.border_color = Color(0.30, 0.44, 0.60, 0.90)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_bottom = 10.0
+	_persona_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_persona_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_persona_panel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	vb.add_child(head)
+	_persona_title = Label.new()
+	_persona_title.text = "宠物人设"
+	_persona_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_persona_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_persona_title.add_theme_font_override("font", font)
+	_persona_title.add_theme_font_size_override("font_size", 15)
+	_persona_title.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
+	head.add_child(_persona_title)
+	var close_btn := _make_small_btn("关闭", "", 56.0)
+	close_btn.pressed.connect(_on_persona_close_pressed)
+	head.add_child(close_btn)
+
+	_persona_hint = Label.new()
+	_persona_hint.text = PERSONA_HINT_DEFAULT
+	_persona_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_persona_hint.add_theme_font_override("font", font)
+	_persona_hint.add_theme_font_size_override("font_size", 12)
+	_persona_hint.add_theme_color_override("font_color", Color(0.62, 0.70, 0.80))
+	vb.add_child(_persona_hint)
+
+	_persona_edit = TextEdit.new()
+	_persona_edit.placeholder_text = PERSONA_PLACEHOLDER
+	_persona_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_persona_edit.custom_minimum_size = Vector2(240.0, 120.0)
+	_persona_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_persona_edit.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_persona_edit.focus_mode = Control.FOCUS_ALL
+	_persona_edit.mouse_default_cursor_shape = Control.CURSOR_IBEAM
+	_persona_edit.add_theme_font_override("font", font)
+	_persona_edit.add_theme_font_size_override("font_size", 14)
+	_persona_edit.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	_persona_edit.add_theme_color_override("font_placeholder_color", Color(0.55, 0.63, 0.74, 0.95))
+	_persona_edit.add_theme_color_override("caret_color", Color(0.62, 0.84, 1.0))
+	_persona_edit.add_theme_stylebox_override("normal", _sb(Color(0.06, 0.075, 0.10, 0.90), Color(0.24, 0.30, 0.38, 0.90), 10.0, 6.0))
+	_persona_edit.add_theme_stylebox_override("focus", _sb(Color(0.07, 0.09, 0.125, 0.95), Color(0.42, 0.72, 0.96, 0.95), 10.0, 6.0))
+	_persona_edit.focus_entered.connect(_on_persona_focus)
+	_persona_edit.focus_exited.connect(_on_persona_blur)
+	_persona_edit.text_changed.connect(_on_persona_text_changed)
+	vb.add_child(_persona_edit)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+	var clear_btn := _make_small_btn("清空", "清掉输入框里的内容，再点保存才会生效", 56.0)
+	clear_btn.pressed.connect(_on_persona_clear_pressed)
+	row.add_child(clear_btn)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	var save_btn := _make_small_btn("保存", "保存这只宠物的人设", 68.0)
+	save_btn.pressed.connect(_on_persona_save_pressed)
+	row.add_child(save_btn)
 
 func _build_log_panel() -> void:
 	_log_panel = PanelContainer.new()
@@ -294,12 +405,28 @@ func _layout_row() -> void:
 		if absf(wrap_w - _log_wrap_w) > 1.0:
 			_log_wrap_w = wrap_w
 			_apply_log_wrap()
+	# 人设面板和聊天记录面板占同一个位置：贴着输入行上方、同宽
+	if _persona_panel != null and _persona_open:
+		var pw := w
+		var avail := maxf(150.0, y - 16.0)
+		# 先按输入框最小高度量出面板自身（标题/提示/按钮）占多高，再把剩余高度都给输入框，
+		# 这样面板底边始终贴在输入行上方，不会盖住输入行
+		var ew := maxf(200.0, pw - 24.0)
+		_persona_edit.custom_minimum_size = Vector2(ew, 64.0)
+		var min_h := _persona_panel.get_combined_minimum_size().y
+		var ph := clampf(320.0, min_h, maxf(min_h, avail))
+		_persona_edit.custom_minimum_size = Vector2(ew, 64.0 + maxf(0.0, ph - min_h))
+		_persona_panel.custom_minimum_size = Vector2(pw, 0.0)
+		_persona_panel.size = Vector2(pw, ph)
+		_persona_panel.position = Vector2(x, maxf(8.0, y - ph - 8.0))
 
 ## 给 touch_pad / control_bar 判断触点是否落在输入框/发送按钮/聊天记录面板上
 func blocks(pos: Vector2) -> bool:
 	if not _enabled or _input_row == null:
 		return false
 	if _log_panel != null and _log_open and _log_panel.get_global_rect().has_point(pos):
+		return true
+	if _persona_panel != null and _persona_open and _persona_panel.get_global_rect().has_point(pos):
 		return true
 	return _input_row.get_global_rect().grow(4.0).has_point(pos)
 
@@ -311,22 +438,34 @@ func _on_edit_blur() -> void:
 	LlmService.typing = false
 
 func _input(event: InputEvent) -> void:
-	if _enabled and _log_open and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		_close_log_panel()
-		get_viewport().set_input_as_handled()
-		return
+	if _enabled and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if _log_open:
+			_close_log_panel()
+			get_viewport().set_input_as_handled()
+			return
+		if _persona_open:
+			_close_persona_panel()
+			get_viewport().set_input_as_handled()
+			return
 	# 手机端：点输入框以外的地方收起键盘并释放焦点（这一次触摸继续交给摇杆/按钮）
 	if not _enabled or not LlmService.typing:
 		return
 	if event is InputEventScreenTouch and event.pressed:
-		if _input_row != null and not _input_row.get_global_rect().grow(6.0).has_point(event.position):
+		var in_ui := _input_row != null and _input_row.get_global_rect().grow(6.0).has_point(event.position)
+		if not in_ui and _persona_panel != null and _persona_open and _persona_panel.get_global_rect().has_point(event.position):
+			in_ui = true
+		if not in_ui:
 			if _edit != null:
 				_edit.release_focus()
+			if _persona_edit != null:
+				_persona_edit.release_focus()
 			LlmService.typing = false
 			DisplayServer.virtual_keyboard_hide()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if _edit != null:
 			_edit.release_focus()
+		if _persona_edit != null:
+			_persona_edit.release_focus()
 		LlmService.typing = false
 		DisplayServer.virtual_keyboard_hide()
 		get_viewport().set_input_as_handled()
@@ -382,10 +521,14 @@ func _start_generation(model_input: String, original_text: String) -> void:
 	# start 失败时 LlmService 会同步发出 failed 信号，由 _on_failed 结束等待；不做本地兜底回复
 	LlmService.start(prompt, MAX_TOKENS)
 
-## 千问3-0.6B 原始用法：不带任何提示词，只把玩家原话放进官方 ChatML 的 user 消息；
-## assistant 后空 think 块保持关闭思考模式，直接出正文（沿用“关闭思考”的设置）
+## 千问3-0.6B 官方 ChatML：玩家给这只宠物写了人设就作为 system 消息带上（每轮都带，模型本身无跨轮状态），
+## 没写人设则是裸聊天（只发玩家原话）；assistant 后空 think 块保持关闭思考模式，直接出正文
 func _build_prompt(user_text: String) -> String:
-	return "<|im_start|>user\n" + user_text + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+	var persona := _persona_for(str(PetService.pet_id))
+	var sys := ""
+	if persona != "":
+		sys = "<|im_start|>system\n" + persona + "<|im_end|>\n"
+	return sys + "<|im_start|>user\n" + user_text + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
@@ -592,6 +735,114 @@ func _set_status(text: String, hold: float = 0.0) -> void:
 		_edit.placeholder_text = text if text != "" else PLACEHOLDER
 	if _btn != null:
 		_btn.text = "…" if text != "" else "发送"
+
+# ---------- 玩家自定义人设：按宠物分别保存 + 编辑面板 ----------
+
+func _load_personas() -> void:
+	_personas.clear()
+	if not FileAccess.file_exists(PERSONA_PATH):
+		return
+	var f := FileAccess.open(PERSONA_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt := f.get_as_text()
+	f.close()
+	var j := JSON.new()
+	if j.parse(txt) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return
+	var src = j.data.get("personas", {})
+	if typeof(src) != TYPE_DICTIONARY:
+		return
+	for pid in src.keys():
+		var v := str(src[pid]).strip_edges()
+		if v != "":
+			_personas[str(pid)] = v.substr(0, PERSONA_MAX_CHARS)
+
+func _save_personas() -> void:
+	var f := FileAccess.open(PERSONA_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"version": 1, "personas": _personas}))
+	f.close()
+
+## 当前这只宠物的人设文本；没设置返回空串
+func _persona_for(pet_id: String) -> String:
+	if pet_id == "":
+		return ""
+	return str(_personas.get(pet_id, "")).strip_edges()
+
+func _persona_pet_name(pet_id: String) -> String:
+	var info: Dictionary = PetData.PETS.get(pet_id, {})
+	return str(info.get("name", "宠物"))
+
+func _on_persona_pressed() -> void:
+	if _persona_open:
+		_close_persona_panel()
+		return
+	_close_log_panel()
+	if _edit != null:
+		_edit.release_focus()
+	LlmService.typing = false
+	DisplayServer.virtual_keyboard_hide()
+	var pid := str(PetService.pet_id)
+	_persona_open = true
+	if _persona_title != null:
+		_persona_title.text = _persona_pet_name(pid) + "的人设"
+	if _persona_edit != null:
+		_persona_edit.text = str(_personas.get(pid, ""))
+		_persona_edit.release_focus()
+	if _persona_hint != null:
+		_persona_hint.text = PERSONA_HINT_DEFAULT
+	if _persona_panel != null:
+		_persona_panel.visible = true
+
+func _close_persona_panel() -> void:
+	_persona_open = false
+	if _persona_edit != null and _persona_edit.has_focus():
+		_persona_edit.release_focus()
+	if _persona_panel != null:
+		_persona_panel.visible = false
+
+func _on_persona_close_pressed() -> void:
+	_close_persona_panel()
+
+func _on_persona_focus() -> void:
+	if _enabled:
+		LlmService.typing = true
+
+func _on_persona_blur() -> void:
+	# 输入框还拿着焦点时不要误关键盘状态
+	if _edit == null or not _edit.has_focus():
+		LlmService.typing = false
+
+func _on_persona_text_changed() -> void:
+	if _persona_hint != null:
+		if _persona_edit != null and _persona_edit.text.length() > PERSONA_MAX_CHARS:
+			_persona_hint.text = "最多 %d 字，保存时会截掉多余的。" % PERSONA_MAX_CHARS
+		else:
+			_persona_hint.text = "改好了记得点「保存」才生效。"
+
+func _on_persona_clear_pressed() -> void:
+	if _persona_edit != null:
+		_persona_edit.text = ""
+	if _persona_hint != null:
+		_persona_hint.text = "已清空输入框；点「保存」后这只宠物就不再带人设。"
+
+func _on_persona_save_pressed() -> void:
+	var pid := str(PetService.pet_id)
+	if pid == "" or _persona_edit == null:
+		return
+	var text := _persona_edit.text.strip_edges()
+	if text.length() > PERSONA_MAX_CHARS:
+		text = text.substr(0, PERSONA_MAX_CHARS).strip_edges()
+		_persona_edit.text = text
+	if text == "":
+		_personas.erase(pid)
+	else:
+		_personas[pid] = text
+	_save_personas()
+	if _persona_hint != null:
+		_persona_hint.text = ("已保存「%s」的人设。" % _persona_pet_name(pid)) if text != "" else "已清空人设，这只宠物将按原始方式聊天。"
 
 # ---------- 聊天记录：持久化 + 查看面板 ----------
 
