@@ -10,13 +10,12 @@ const PetData := preload("res://scripts/pet_service.gd")
 const BTN_H := 34.0
 const MARGIN_X := 24.0
 const MARGIN_BOTTOM := 16.0
-## 推理模式：模型先写一段 <think> 思考再给正文，输出上限要给思考留够空间
-const MAX_TOKENS := 320
+const MAX_TOKENS := 40
 ## 最近保留几轮对话（每轮一问一答），小模型靠这个才接得住上下文
 const HIST_KEEP := 2
-## 历史部分的字数预算（n_ctx=1024；推理模式要给思考和回答留 320 token，历史相应收窄）
-const HIST_CHAR_BUDGET := 360
-## 等模型回复的最长时间（秒）：推理模式比直答慢，60 秒还没出就换本地话术
+## 历史部分的字数预算（n_ctx=1024 时留出系统提示与当前提问的空间）
+const HIST_CHAR_BUDGET := 620
+## 等模型回复的最长时间（秒）：60 秒还没出就换本地话术
 const AI_WAIT_SEC := 60.0
 const PLACEHOLDER := "和宠物说点什么…"
 
@@ -532,16 +531,17 @@ func _build_prompt(user_text: String) -> String:
 		if en_rule != "":
 			sys_prompt += " Sound rule: " + en_rule + " If you call, start with '" + str(info.get("cry_word_en", "")) + "' then your sentence."
 		user_part = "Scene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + user_text
+	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
 	var ex_u := str(mem.get("ex_u", ""))
 	var ex_a := str(mem.get("ex_a", ""))
 	if ex_u != "" and ex_a != "":
 		sys_prompt += "\n下面先放一轮以前玩家夸过的对话，只学它的语气和长短，别照抄原句。"
-	# Qwen3 官方 ChatML 模板；assistant 后不预填空 think 块 = 开启思考模式（enable_thinking=true）
+	# Qwen3 官方 ChatML 模板；空 think 块用于关闭思考模式（enable_thinking=false）
 	var out := "<|im_start|>system\n" + sys_prompt + "<|im_end|>\n"
 	# 优质回复示例：把玩家赞过的一问一答放在历史最前面，让 0.6B 照着那个口吻和长度说
 	if ex_u != "" and ex_a != "":
 		out += ("<|im_start|>user\n场景：" + short_title + "\n玩家对" + pname + "说：" + ex_u + "<|im_end|>\n"
-			+ "<|im_start|>assistant\n" + ex_a + "<|im_end|>\n")
+			+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ex_a + "<|im_end|>\n")
 	# 最近几轮对话：按字数预算从新到旧取，超了就丢最老的，保证当前提问一定塞得进 1024 上下文
 	if _hist.size() > 0:
 		var hist_block := ""
@@ -561,15 +561,15 @@ func _build_prompt(user_text: String) -> String:
 			budget -= cost
 			if _has_chinese(hu):
 				hist_block = ("<|im_start|>user\n场景：" + short_title + "\n玩家对" + pname + "说：" + hu + "<|im_end|>\n"
-					+ "<|im_start|>assistant\n" + ha + "<|im_end|>\n") + hist_block
+					+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ha + "<|im_end|>\n") + hist_block
 			else:
 				hist_block = ("<|im_start|>user\nScene: " + short_title + "\nPlayer says to the " + str(info.get("name_en", "pet")) + ": " + hu + "<|im_end|>\n"
-					+ "<|im_start|>assistant\n" + ha + "<|im_end|>\n") + hist_block
+					+ "<|im_start|>assistant\n<think>\n\n</think>\n\n" + ha + "<|im_end|>\n") + hist_block
 			rounds += 1
 			i -= 1
 		out += hist_block
-	# 推理模式：只写到 assistant 开头，让模型自己先输出 <think>…</think> 再回答
-	out += "<|im_start|>user\n" + user_part + "<|im_end|>\n<|im_start|>assistant\n"
+	out += ("<|im_start|>user\n" + user_part + "<|im_end|>\n"
+		+ "<|im_start|>assistant\n<think>\n\n</think>\n\n")
 	return out
 
 ## 记一轮对话；只保留最近 HIST_KEEP 轮，避免提示词无限长
@@ -584,28 +584,22 @@ func _on_chunk(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
 	_ai_buf += text
-	# 推理模式下先出来的 <think>…</think> 只给模型自己用：思考没结束前气泡不显示任何东西
-	var vis := _visible_text(_ai_buf)
-	if vis == "":
-		return
-	_check_ai_cry(vis)
-	# 不限语种，只挡控制符与对话模板标记（只看正文，思考内容里出现这些字符不影响）
-	for i in vis.length():
-		if vis.unicode_at(i) < 32:
+	_check_ai_cry(_visible_text(_ai_buf))
+	# 不限语种，只挡控制符与对话模板标记
+	for i in _ai_buf.length():
+		if _ai_buf.unicode_at(i) < 32:
 			return
-	if vis.contains("<|") or vis.contains("im_start") or vis.contains("im_end"):
+	if _ai_buf.contains("<|") or _ai_buf.contains("<think") or _ai_buf.contains("im_start"):
 		return
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_stream"):
-		pet.chat_stream(vis.strip_edges())
+		pet.chat_stream(_ai_buf.strip_edges())
 
 func _on_finished(text: String) -> void:
 	if not _enabled or not _ai_active or text == "":
 		return
-	# 思考块只用于模型自己推理，最终回复只取 </think> 后面的正文
-	var raw_text := text.strip_edges()
-	_check_ai_cry(_visible_text(raw_text))
-	var final_text := _normalize_reply(_visible_text(raw_text).strip_edges())
+	_check_ai_cry(_visible_text(text))
+	var final_text := _normalize_reply(text.strip_edges())
 	_ai_active = false
 	_set_status("")
 	if _is_valid_reply(final_text, _model_text) and not MemoryService.is_bad_reply(final_text):
@@ -962,9 +956,7 @@ func _visible_text(text: String) -> String:
 	var pos := text.rfind(close_tag)
 	if pos >= 0:
 		return text.substr(pos + close_tag.length())
-	var t := text.strip_edges()
-	# 思考块还没结束（含刚流出的半个 "<thi…"）都算不可见
-	if t.begins_with("<"):
+	if text.contains("<" + "think"):
 		return ""
 	return text
 
