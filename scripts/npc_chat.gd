@@ -20,6 +20,12 @@ const PLACEHOLDER := "和宠物说点什么…"
 const LOG_PATH := "user://chat_history.json"
 const LOG_MAX_ROUNDS := 300
 const LOG_SCROLL_H := 220.0
+## 聊天记录字号：小（默认，即原来的字号）/ 中 / 大；选择结果存在本地
+const LOG_FS_PATH := "user://chat_prefs.json"
+const LOG_FS_SMALL := 13
+const LOG_FS_MEDIUM := 16
+const LOG_FS_LARGE := 20
+const LOG_FS_LABELS := {"small": "小", "medium": "中", "large": "大"}
 ## 玩家自定义人设：四种宠物各一份，存在本地 JSON；聊天时作为 system 消息发给模型，留空则退回裸聊天
 const PERSONA_PATH := "user://persona.json"
 const PERSONA_MAX_CHARS := 300
@@ -41,6 +47,8 @@ var _log_open := false
 var _log_clear_btn: Button
 var _log_clear_armed := 0.0
 var _log_wrap_w := 0.0
+var _log_fs_key := "small"
+var _log_size_btns: Dictionary = {}
 
 # 人设面板
 var _personas: Dictionary = {}   # {"dog": "...", "cat": "...", "pig": "...", "deer": "..."}
@@ -68,6 +76,7 @@ func _ready() -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
 
 	_load_log()
+	_load_log_prefs()
 	_load_personas()
 	_build_input_row()
 	LlmService.chunk.connect(_on_chunk)
@@ -315,10 +324,17 @@ func _build_log_panel() -> void:
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.62, 0.84, 1.0))
 	head.add_child(title)
-	_log_clear_btn = _make_small_btn("清空", "点两次清空全部聊天记录", 76.0)
+	# 字号切换：小 / 中 / 大（当前选中的按钮高亮）
+	for key in ["small", "medium", "large"]:
+		var sb_btn := _make_small_btn(str(LOG_FS_LABELS[key]), "聊天记录字号：" + str(LOG_FS_LABELS[key]), 34.0)
+		sb_btn.pressed.connect(_on_log_size_pressed.bind(key))
+		head.add_child(sb_btn)
+		_log_size_btns[key] = sb_btn
+	_style_log_size_btns()
+	_log_clear_btn = _make_small_btn("清空", "点两次清空全部聊天记录", 60.0)
 	_log_clear_btn.pressed.connect(_on_log_clear_pressed)
 	head.add_child(_log_clear_btn)
-	var close_btn := _make_small_btn("关闭", "", 56.0)
+	var close_btn := _make_small_btn("关闭", "", 48.0)
 	close_btn.pressed.connect(_on_log_close_pressed)
 	head.add_child(close_btn)
 
@@ -912,6 +928,7 @@ func _on_log_pressed() -> void:
 	LlmService.typing = false
 	DisplayServer.virtual_keyboard_hide()
 	_log_open = true
+	_style_log_size_btns()
 	_refresh_log_panel(true)
 	if _log_panel != null:
 		_log_panel.visible = true
@@ -992,9 +1009,72 @@ func _make_log_line(text: String, col: Color, wrap_w: float) -> Label:
 	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lb.custom_minimum_size = Vector2(wrap_w, 0.0)
 	lb.add_theme_font_override("font", font)
-	lb.add_theme_font_size_override("font_size", 13)
+	lb.add_theme_font_size_override("font_size", _log_font_size())
 	lb.add_theme_color_override("font_color", col)
 	return lb
+
+func _log_font_size() -> int:
+	match _log_fs_key:
+		"medium":
+			return LOG_FS_MEDIUM
+		"large":
+			return LOG_FS_LARGE
+	return LOG_FS_SMALL
+
+func _load_log_prefs() -> void:
+	_log_fs_key = "small"
+	if not FileAccess.file_exists(LOG_FS_PATH):
+		return
+	var f := FileAccess.open(LOG_FS_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt := f.get_as_text()
+	f.close()
+	var j := JSON.new()
+	if j.parse(txt) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return
+	var k := str(j.data.get("log_font_size", "small"))
+	if LOG_FS_LABELS.has(k):
+		_log_fs_key = k
+
+func _save_log_prefs() -> void:
+	var f := FileAccess.open(LOG_FS_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"version": 1, "log_font_size": _log_fs_key}))
+	f.close()
+
+## 当前选中的字号按钮用亮色描边高亮，其余保持暗色
+func _style_log_size_btns() -> void:
+	for key in _log_size_btns.keys():
+		var b: Button = _log_size_btns[key]
+		if b == null:
+			continue
+		if key == _log_fs_key:
+			b.add_theme_stylebox_override("normal", _sb(Color(0.16, 0.30, 0.44, 0.96), Color(0.62, 0.86, 1.0, 0.95), 6.0, 6.0))
+			b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
+		else:
+			b.add_theme_stylebox_override("normal", _sb(Color(0.08, 0.12, 0.17, 0.84), Color(0.28, 0.38, 0.50, 0.90), 6.0, 6.0))
+			b.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+
+func _on_log_size_pressed(key: String) -> void:
+	if key == _log_fs_key:
+		return
+	_log_fs_key = key
+	_save_log_prefs()
+	_style_log_size_btns()
+	var fs := _log_font_size()
+	# 不重建列表，直接把现有每条记录的字号改掉，保留滚动位置后再滚到底部看效果
+	if _log_list != null:
+		for box in _log_list.get_children():
+			if box is VBoxContainer:
+				for lb in box.get_children():
+					if lb is Label:
+						lb.add_theme_font_size_override("font_size", fs)
+			elif box is Label:
+				box.add_theme_font_size_override("font_size", fs)
+	if _log_open:
+		_scroll_log_to_bottom()
 
 func _on_log_clear_pressed() -> void:
 	if _log_clear_armed <= 0.0:
