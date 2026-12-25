@@ -10,11 +10,11 @@ const PetData := preload("res://scripts/pet_service.gd")
 const BTN_H := 34.0
 const MARGIN_X := 24.0
 const MARGIN_BOTTOM := 16.0
-## 还原千问3-0.6B 原始用法：不带提示词后回复可能更长，输出上限放宽到 200 token，避免半句截断
-const MAX_TOKENS := 200
+## 还原千问3-0.6B 原始用法：不带提示词后回复可能更长（讲故事等），输出上限 1024 token，避免半句截断
+const MAX_TOKENS := 1024
 ## 等模型回复不设时长上限：一直等到模型生成结束（LlmService 的 finished / failed 信号）
-## 原始回复长度上限（字符）：不再限定 10~16 字一句话，模型说多长就原样显示
-const MAX_REPLY_CHARS := 400
+## 原始回复长度上限（字符）：不再限定 10~16 字一句话，模型说多长就原样显示（2048 与 1024 token 上限匹配）
+const MAX_REPLY_CHARS := 2048
 const PLACEHOLDER := "和宠物说点什么…"
 ## 聊天记录持久化：存在手机应用私有目录，重启不丢；最多保留最近 LOG_MAX_ROUNDS 轮
 const LOG_PATH := "user://chat_history.json"
