@@ -104,7 +104,6 @@ func _draw() -> void:
 		var bottom: float = m["bottom"]
 		var top: float = bottom - float(m["h"])
 		var col := Color(0.90, 0.96, 0.84, a)
-		var glow := Color(0.72, 0.86, 0.62, a * 0.25)
 		var lines: Array = m["lines"]
 
 		# 正文左边缘落在坐标 x 上；若字框会超出竖屏可见范围，就整体往屏内挪
@@ -117,8 +116,6 @@ func _draw() -> void:
 				draw_x = cam_x - half
 		var y := top + float(FONT_SIZE)
 		for ln in lines:
-			draw_string(font, Vector2(draw_x + 1.0, y + 1.0), str(ln),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, glow)
 			draw_string(font, Vector2(draw_x, y), str(ln),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
 			y += LINE_H

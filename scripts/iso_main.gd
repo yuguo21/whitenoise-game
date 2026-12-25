@@ -192,9 +192,8 @@ func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: 
 	var ang := absf(beam_d.angle_to(d))
 	if ang > half:
 		return 0.0
-	var fa := 1.0 - ang / half
-	var fd := clampf(1.0 - dist / beam_range, 0.0, 1.0)
-	return clampf(pow(fa, 0.72) * (0.45 + 0.55 * fd) * 1.9, 0.0, 1.0)
+	# 光照范围内直接给满亮度，不做边缘渐变/半透明模糊
+	return 1.0
 
 func _process(dt: float) -> void:
 	if player == null or noise == null:
@@ -236,9 +235,6 @@ func _process(dt: float) -> void:
 
 	# 留言：被光锥扫到才显形
 	var visible_count := 0
-	# 插值系数每帧只算一次；items 就是 messages 本身（同一批字典引用、同一顺序），
-	# 去掉每帧新建数组 + 逐条 append（画面与行为完全一致）。
-	var fade_k := 1.0 - exp(-dt * 7.0)
 	# 光束几何每帧固定，提到循环外只算一次（原来每条留言都重复取 origin/dir/range/half）
 	var beam_o: Vector2 = flashlight.beam_origin()
 	var beam_d: Vector2 = flashlight.beam_dir()
@@ -247,7 +243,7 @@ func _process(dt: float) -> void:
 	for m in messages:
 		var base := Vector2(float(m["x"]), GROUND_Y - 64.0 - float(m["y"]))
 		var target := _illum(base, beam_o, beam_d, beam_half, beam_range)
-		m["a"] = lerpf(float(m["a"]), target, fade_k)
+		m["a"] = target
 		if float(m["a"]) > 0.15:
 			visible_count += 1
 	texts_layer.items = messages

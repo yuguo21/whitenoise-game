@@ -102,9 +102,8 @@ func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: 
 	var ang := absf(beam_d.angle_to(d))
 	if ang > half:
 		return 0.0
-	var fa := 1.0 - ang / half
-	var fd := clampf(1.0 - dist / beam_range, 0.0, 1.0)
-	return clampf(pow(fa, 0.72) * (0.45 + 0.55 * fd) * 1.9, 0.0, 1.0)
+	# 光照范围内直接显示清晰内容，不做边缘渐变/半透明模糊
+	return 1.0
 
 func _process(dt: float) -> void:
 	if not enabled or host == null or not is_instance_valid(host):
@@ -124,14 +123,13 @@ func _process(dt: float) -> void:
 	var beam_half: float = flashlight.beam_half
 	var beam_range: float = flashlight.beam_range
 	var lamp_on := bool(host.get("lamp_on"))
-	var fade_k := 1.0 - exp(-dt * FADE_SPEED)
 	for i in boards.size():
 		var b: Dictionary = boards[i]
 		var target := 0.0
 		if lamp_on:
 			var pos := Vector2(_board_x(i, end_x), GROUND_Y - LEG_H - PANEL_H * 0.5)
-			target = clampf(_illum(pos, o, beam_d, beam_half, beam_range) * 1.2, 0.0, 1.0)
-		b["a"] = lerpf(float(b["a"]), target, fade_k)
+			target = clampf(_illum(pos, o, beam_d, beam_half, beam_range), 0.0, 1.0)
+		b["a"] = target
 	queue_redraw()
 
 func _draw() -> void:
@@ -158,8 +156,6 @@ func _draw() -> void:
 	for ln in lines:
 		var w := font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x
 		var pos := Vector2(cx_mid - w * 0.5, y)
-		draw_string(font, pos + Vector2(0.0, 1.5), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE,
-			Color(GLOW_COLOR.r, GLOW_COLOR.g, GLOW_COLOR.b, GLOW_COLOR.a * max_a))
 		draw_string(font, pos, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE,
 			Color(TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b, 0.92 * max_a))
 		y += HEAD_LINE_H
