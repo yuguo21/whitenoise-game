@@ -2,8 +2,9 @@ extends Node2D
 ## 屏幕空间雨水：雨线 + 地面溅射，强度由 main.gd 的 rain 控制
 ## 手电筒光锥扫到的那部分雨丝会被照亮（main.gd 每帧写入 beam_* 参数）
 
-const SCREEN := Vector2(1280, 720)
-const GROUND_SCREEN_Y := 560.0
+const SCREEN := Vector2(720, 1280)
+## 地面在竖屏画布上的位置：世界 y=560 → (560-360)*1280/720+640 ≈ 996
+const GROUND_SCREEN_Y := 996.0
 const MAX_DROPS := 700
 
 var intensity := 0.0

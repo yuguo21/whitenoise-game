@@ -63,15 +63,18 @@ const ITEMS := [
 	},
 ]
 
-const ITEM_X := 252.0
-const ITEM_W := 776.0
-const ITEM_H := 58.0
-const ITEM_GAP := 72.0
-const LIST_TOP := 240.0
-const LIST_H := 360.0
+## 竖屏 720x1280
+const W := 720.0
+const H := 1280.0
+const ITEM_X := 40.0
+const ITEM_W := 620.0
+const ITEM_H := 92.0
+const ITEM_GAP := 104.0
+const LIST_TOP := 360.0
+const LIST_H := 760.0
 const DRAG_THRESH := 8.0
 const TAP_MS := 500
-const FAV_CHIP := Rect2(52.0, 40.0, 176.0, 40.0)
+const FAV_CHIP := Rect2(44.0, 42.0, 190.0, 42.0)
 
 var sel := 0
 var scroll := 0.0
@@ -125,7 +128,7 @@ func _ready() -> void:
 	list_view = Control.new()
 	list_view.set_script(load("res://scripts/menu_list.gd"))
 	list_view.position = Vector2(0, LIST_TOP)
-	list_view.size = Vector2(1280, LIST_H)
+	list_view.size = Vector2(W, LIST_H)
 	list_view.clip_contents = true
 	list_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list_view.modulate.a = 0.0
@@ -157,7 +160,7 @@ func _ready() -> void:
 	overlay = Control.new()
 	overlay.set_script(load("res://scripts/download_overlay.gd"))
 	overlay.position = Vector2.ZERO
-	overlay.size = Vector2(1280, 720)
+	overlay.size = Vector2(W, H)
 	overlay.visible = false
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
@@ -227,22 +230,22 @@ func _build_ambient() -> void:
 	# 固定种子：每次打开都是同一片夜空，不会闪烁跳位
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261222
-	for i in 34:
+	for i in 46:
 		_stars.append({
-			"pos": Vector2(rng.randf_range(28.0, 1252.0), rng.randf_range(22.0, 580.0)),
-			"r": rng.randf_range(0.7, 1.8),
+			"pos": Vector2(rng.randf_range(24.0, 696.0), rng.randf_range(20.0, 1100.0)),
+			"r": rng.randf_range(0.7, 1.9),
 			"base": rng.randf_range(0.10, 0.30),
 			"amp": rng.randf_range(0.08, 0.24),
 			"speed": rng.randf_range(0.35, 1.1),
 			"phase": rng.randf_range(0.0, TAU),
 			"warm": rng.randf() < 0.3,
 		})
-	for i in 11:
+	for i in 13:
 		var left := i % 2 == 0
 		_fireflies.append({
 			"pos": Vector2(
-				rng.randf_range(42.0, 214.0) if left else rng.randf_range(1066.0, 1238.0),
-				rng.randf_range(128.0, 655.0)
+				rng.randf_range(26.0, 170.0) if left else rng.randf_range(550.0, 694.0),
+				rng.randf_range(220.0, 1210.0)
 			),
 			"rx": rng.randf_range(10.0, 26.0),
 			"ry": rng.randf_range(8.0, 20.0),
@@ -679,11 +682,11 @@ func _draw_glow(center: Vector2, radius: float, color: Color) -> void:
 
 func _draw_sky(rv: float, t: float) -> void:
 	# 月亮与柔和光晕
-	var moon := Vector2(1046.0, 122.0)
-	_draw_glow(moon, 170.0, Color(0.96, 0.89, 0.76, 0.20 * rv))
-	_draw_glow(moon, 80.0, Color(0.97, 0.90, 0.76, 0.25 * rv))
-	draw_circle(moon, 27.0, Color(0.94, 0.90, 0.80, 0.88 * rv))
-	draw_circle(moon + Vector2(-8.0, -7.0), 10.0, Color(1.0, 0.97, 0.90, 0.20 * rv))
+	var moon := Vector2(592.0, 126.0)
+	_draw_glow(moon, 190.0, Color(0.96, 0.89, 0.76, 0.20 * rv))
+	_draw_glow(moon, 86.0, Color(0.97, 0.90, 0.76, 0.25 * rv))
+	draw_circle(moon, 30.0, Color(0.94, 0.90, 0.80, 0.88 * rv))
+	draw_circle(moon + Vector2(-9.0, -8.0), 11.0, Color(1.0, 0.97, 0.90, 0.20 * rv))
 
 	# 缓慢明灭的星点
 	for st in _stars:
@@ -694,23 +697,23 @@ func _draw_sky(rv: float, t: float) -> void:
 
 	# 标题背后缓慢呼吸的暖光
 	var breath := 0.82 + 0.18 * sin(t * 0.75)
-	_draw_glow(Vector2(640.0, 140.0), 360.0, Color(0.95, 0.78, 0.54, 0.22 * rv * breath))
+	_draw_glow(Vector2(360.0, 252.0), 420.0, Color(0.95, 0.78, 0.54, 0.22 * rv * breath))
 
 func _draw_hills(rv: float) -> void:
 	var far := PackedVector2Array()
-	far.append(Vector2(0.0, 720.0))
-	for x in range(0, 1281, 32):
-		var y := 632.0 + sin(float(x) * 0.0042 + 0.4) * 15.0 + sin(float(x) * 0.011) * 5.0
+	far.append(Vector2(0.0, H))
+	for x in range(0, int(W) + 1, 24):
+		var y := 1130.0 + sin(float(x) * 0.013 + 0.4) * 16.0 + sin(float(x) * 0.034) * 5.0
 		far.append(Vector2(float(x), y))
-	far.append(Vector2(1280.0, 720.0))
+	far.append(Vector2(W, H))
 	draw_colored_polygon(far, Color(0.062, 0.090, 0.132, 0.55 * rv))
 
 	var near := PackedVector2Array()
-	near.append(Vector2(0.0, 720.0))
-	for x in range(0, 1281, 32):
-		var y := 676.0 + sin(float(x) * 0.0035 + 2.2) * 11.0 + sin(float(x) * 0.009 + 1.0) * 4.0
+	near.append(Vector2(0.0, H))
+	for x in range(0, int(W) + 1, 24):
+		var y := 1196.0 + sin(float(x) * 0.011 + 2.2) * 12.0 + sin(float(x) * 0.028 + 1.0) * 4.0
 		near.append(Vector2(float(x), y))
-	near.append(Vector2(1280.0, 720.0))
+	near.append(Vector2(W, H))
 	draw_colored_polygon(near, Color(0.038, 0.055, 0.086, 0.80 * rv))
 
 func _draw_fireflies(rv: float, t: float) -> void:
@@ -731,15 +734,15 @@ func _draw_fireflies(rv: float, t: float) -> void:
 func _draw_title(rv: float, t: float) -> void:
 	var chars: Array = []
 	var total_w := 0.0
-	var size := 64
-	var spacing := 18.0
+	var size := 90
+	var spacing := 26.0
 	for ch in "白夜行":
 		var w := title_font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		chars.append([ch, w])
 		total_w += w
 	total_w += spacing * float(chars.size() - 1)
-	var x := (1280.0 - total_w) * 0.5
-	var y := 155.0 + sin(t * 0.72) * 1.5
+	var x := (W - total_w) * 0.5
+	var y := 254.0 + sin(t * 0.72) * 1.5
 	for cd in chars:
 		for off in [Vector2(-1.5, 0.0), Vector2(1.5, 0.0), Vector2(0.0, 2.5)]:
 			draw_string(title_font, Vector2(x + off.x, y + off.y), str(cd[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size,
@@ -751,16 +754,16 @@ func _draw_title(rv: float, t: float) -> void:
 	# 标题下的细线与小光点
 	var shimmer := 0.78 + 0.22 * sin(t * 0.9 + 0.8)
 	var orn := Color(0.95, 0.80, 0.56, 0.30 * rv * shimmer)
-	draw_line(Vector2(640.0 - 116.0, 184.0), Vector2(640.0 - 26.0, 184.0), orn, 1.0, true)
-	draw_line(Vector2(640.0 + 26.0, 184.0), Vector2(640.0 + 116.0, 184.0), orn, 1.0, true)
-	draw_circle(Vector2(640.0, 184.0), 2.4, Color(0.98, 0.85, 0.61, 0.55 * rv * shimmer))
+	draw_line(Vector2(360.0 - 126.0, 294.0), Vector2(360.0 - 28.0, 294.0), orn, 1.0, true)
+	draw_line(Vector2(360.0 + 28.0, 294.0), Vector2(360.0 + 126.0, 294.0), orn, 1.0, true)
+	draw_circle(Vector2(360.0, 294.0), 2.6, Color(0.98, 0.85, 0.61, 0.55 * rv * shimmer))
 
 	# 温柔的一句
 	var sub := "夜色很轻，选一处想去的地方，让声音陪你慢慢走。"
-	var sfs := 16
+	var sfs := 17
 	var sw := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 	var s_alpha := rv * (0.78 + 0.06 * sin(t * 0.85 + 0.4))
-	draw_string(font, Vector2((1280.0 - sw) * 0.5, 218.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs,
+	draw_string(font, Vector2((W - sw) * 0.5, 332.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs,
 		Color(0.72, 0.80, 0.90, s_alpha))
 
 func _draw_fav_chip(rv: float) -> void:
@@ -780,7 +783,7 @@ func _draw_fav_chip(rv: float) -> void:
 	var col := Color(0.98, 0.86, 0.64, 0.95 * rv) if favorites_only else Color(0.78, 0.84, 0.93, 0.88 * rv)
 	var fs := 15
 	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(r.position.x + (r.size.x - lw) * 0.5, r.position.y + 26.0), label,
+	draw_string(font, Vector2(r.position.x + (r.size.x - lw) * 0.5, r.position.y + 27.0), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 func _draw() -> void:
@@ -789,9 +792,9 @@ func _draw() -> void:
 	var t := anim_t
 
 	if _bg_tex != null:
-		draw_texture_rect(_bg_tex, Rect2(0.0, 0.0, 1280.0, 720.0), false)
+		draw_texture_rect(_bg_tex, Rect2(0.0, 0.0, W, H), false)
 	else:
-		draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), Color(0.04, 0.06, 0.10, 1.0))
+		draw_rect(Rect2(0.0, 0.0, W, H), Color(0.04, 0.06, 0.10, 1.0))
 
 	_draw_sky(rv, t)
 	_draw_hills(rv)
@@ -804,14 +807,14 @@ func _draw() -> void:
 		var e2 := "在场景里点「☆ 收藏」，或在这里点亮星标"
 		var w1 := font.get_string_size(e1, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var w2 := font.get_string_size(e2, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		draw_string(font, Vector2((1280.0 - w1) * 0.5, LIST_TOP + 150.0), e1,
+		draw_string(font, Vector2((W - w1) * 0.5, LIST_TOP + 290.0), e1,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.95, 0.88, 0.74, 0.88 * rv))
-		draw_string(font, Vector2((1280.0 - w2) * 0.5, LIST_TOP + 184.0), e2,
+		draw_string(font, Vector2((W - w2) * 0.5, LIST_TOP + 326.0), e2,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.70, 0.82, 0.82 * rv))
 
 	# 右侧细滚动条
 	if max_scroll > 0.0:
-		var sx := ITEM_X + ITEM_W + 16.0
+		var sx := ITEM_X + ITEM_W + 14.0
 		var track_y := LIST_TOP + 6.0
 		var track_h := LIST_H - 12.0
 		_track_style.bg_color.a = 0.09 * rv
@@ -826,8 +829,8 @@ func _draw() -> void:
 	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var pw := hw + 44.0
 	var ph := 34.0
-	var px := (1280.0 - pw) * 0.5
-	var py := 650.0
+	var px := (W - pw) * 0.5
+	var py := H - 92.0
 	_hint_style.bg_color = Color(0.08, 0.11, 0.17, 0.66 * rv)
 	_hint_style.border_color = Color(0.96, 0.86, 0.70, 0.14 * rv)
 	draw_style_box(_hint_style, Rect2(px, py, pw, ph))

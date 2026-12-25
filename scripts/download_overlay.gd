@@ -2,7 +2,8 @@ extends Control
 ## 公共下载遮罩：场景音频按需下载 / 宠物模块（本地模型组件）按需下载 共用
 ## 显示进度条、下载确认、取消/重试按钮；由 control_bar.gd 控制显示与填充数据
 
-const PANEL := Rect2(280, 200, 720, 320)
+## 竖屏 720x1280：面板居中
+const PANEL := Rect2(40, 430, 640, 380)
 const BTN_W := 180.0
 const BTN_H := 48.0
 
@@ -123,13 +124,13 @@ func _draw() -> void:
 	var hw := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	draw_string(font, Vector2(cx - hw * 0.5, PANEL.position.y + 48.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.90, 0.94, 0.98))
 	draw_string(font, Vector2(x0, PANEL.position.y + 82.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.62, 0.72, 0.84))
-	draw_string(font, Vector2(x0, PANEL.position.y + 104.0), desc_text, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 13, Color(0.42, 0.50, 0.60))
+	draw_multiline_string(font, Vector2(x0, PANEL.position.y + 108.0), desc_text, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 13, 2, Color(0.42, 0.50, 0.60))
 
 	if state == "confirm":
-		draw_string(font, Vector2(x0, PANEL.position.y + 168.0), "点击「下载」开始，下载过程中可随时取消；不下载不影响正常游玩。", HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 15, Color(0.72, 0.80, 0.90))
+		draw_multiline_string(font, Vector2(x0, PANEL.position.y + 190.0), "点击「下载」开始，下载过程中可随时取消；不下载不影响正常游玩。", HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 15, 3, Color(0.72, 0.80, 0.90))
 	else:
 		# 进度条
-		var bar := Rect2(x0, PANEL.position.y + 132.0, PANEL.size.x - 100.0, 16.0)
+		var bar := Rect2(x0, PANEL.position.y + 164.0, PANEL.size.x - 100.0, 16.0)
 		draw_rect(bar, Color(0.12, 0.15, 0.20))
 		var ratio := 0.0
 		if total_bytes > 0:
@@ -142,11 +143,11 @@ func _draw() -> void:
 		var mb_done := float(done_bytes) / 1048576.0
 		var mb_total := float(total_bytes) / 1048576.0
 		var line := "%.1f / %.1f MB    文件 %d / %d    %d%%" % [mb_done, mb_total, files_done, files_total, int(ratio * 100.0)]
-		draw_string(font, Vector2(x0, PANEL.position.y + 178.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.78, 0.85, 0.92))
+		draw_string(font, Vector2(x0, PANEL.position.y + 210.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.78, 0.85, 0.92))
 
 	if message != "":
 		var mcol := Color(0.92, 0.46, 0.42) if state == "error" else Color(0.46, 0.84, 0.62)
-		draw_string(font, Vector2(x0, PANEL.position.y + 210.0), message, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 14, mcol)
+		draw_multiline_string(font, Vector2(x0, PANEL.position.y + 246.0), message, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 14, 2, mcol)
 
 	for b in _buttons():
 		var r: Rect2 = b["rect"]

@@ -376,9 +376,8 @@ func _process(dt: float) -> void:
 			_log_clear_btn.text = "清空"
 
 func _layout_row() -> void:
-	var w := clampf(size.x * 0.40, 320.0, 520.0)
-	# 窄屏时别压住左边那排功能按钮
-	w = minf(w, maxf(260.0, size.x - 700.0))
+	# 竖屏 720x1280：输入行横跨大部分屏宽，放在底部按钮条（功能按钮那一排）上面一行，避免和它重叠
+	var w := clampf(size.x - MARGIN_X * 2.0, 320.0, 660.0)
 	# 手机端软键盘弹出后把输入框顶到键盘上方，避免输入时看不见自己打的字
 	var kb := 0.0
 	if LlmService.typing:
@@ -387,9 +386,9 @@ func _layout_row() -> void:
 		var screen_h := float(DisplayServer.window_get_size().y)
 		if screen_h > 0.0 and size.y > 0.0 and absf(screen_h - size.y) > 1.0:
 			kb *= size.y / screen_h
-	var y := maxf(8.0, size.y - MARGIN_BOTTOM - BTN_H - kb)
-	# 键盘上方右侧被调音面板占着，输入行临时挪到左侧空白处，避免被面板挡住
-	var x := MARGIN_X if kb > 0.0 else size.x - MARGIN_X - w
+	var base_y := size.y - MARGIN_BOTTOM - BTN_H - 8.0 - BTN_H
+	var y := maxf(8.0, base_y - kb)
+	var x := MARGIN_X if kb > 0.0 else (size.x - w) * 0.5
 	_input_row.size = Vector2(w, BTN_H)
 	_input_row.position = Vector2(x, y)
 	# 聊天记录面板贴着输入行上方，和输入行同宽，最大高度不超过屏幕的 60%

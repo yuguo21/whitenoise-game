@@ -114,6 +114,8 @@ func _build_world() -> void:
 	cam.limit_bottom = 720
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
+	# 竖屏 720x1280：世界仍按 1280x720 的横向坐标绘制，相机放大 1280/720 让整幅 720 高的画面铺满竖屏
+	cam.zoom = Vector2(1.7777778, 1.7777778)
 	add_child(cam)
 	cam.make_current()
 
@@ -165,7 +167,7 @@ func _build_hud() -> void:
 	add_child(hud_layer)
 	hud = Control.new()
 	hud.set_script(load("res://scripts/bh_hud.gd"))
-	hud.size = Vector2(1280, 720)
+	hud.size = Vector2(720, 1280)
 	hud_layer.add_child(hud)
 	_build_bar()
 
@@ -175,7 +177,7 @@ func _build_bar() -> void:
 	add_child(bar_layer)
 	bar = Control.new()
 	bar.set_script(load("res://scripts/control_bar.gd"))
-	bar.size = Vector2(1280, 720)
+	bar.size = Vector2(720, 1280)
 	bar_layer.add_child(bar)
 	bar.lamp_toggled.connect(_on_bar_lamp)
 	bar.auto_toggled.connect(_on_bar_auto)
@@ -225,6 +227,8 @@ func _process(dt: float) -> void:
 	# 夜路世界：深度、相机位置（眼睛一直在画面天上）、人物位置（眼珠盯着他）
 	world.depth = depth
 	world.cam_x = cam.get_screen_center_position().x
+	if texts_layer != null:
+		texts_layer.set("cam_x", world.cam_x)
 	world.player_pos = player.position
 
 	# 手电筒：固定朝前，位置/朝向跟着人物走

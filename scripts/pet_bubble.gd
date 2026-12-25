@@ -3,12 +3,12 @@ extends Node2D
 ## 淡入淡出；支持流式更新（模型逐字生成时实时刷新，生成完再计时淡出）
 ## 本地原点 (0,0) = 气泡尾巴尖，正好落在宠物头顶
 
-const FS := 16
-const LINE_H := 22.0
-const MAX_TEXT_W := 224.0
+const FS := 13
+const LINE_H := 18.0
+const MAX_TEXT_W := 210.0
 const PAD := Vector2(11.0, 8.0)
 const TAIL_H := 11.0
-const MAX_LINES := 5
+const MAX_LINES := 8
 
 var font: SystemFont
 var text := ""

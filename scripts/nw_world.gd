@@ -343,7 +343,8 @@ func _celestial(e: Dictionary) -> void:
 			# 银河淡淡的斜带
 			draw_line(Vector2(ox + 100, 60), Vector2(ox + 900, 330), Color(0.6, 0.62, 0.9, 0.07), 60.0)
 	# 日月
-	var sun_pos := Vector2(ox + 640.0 + float(e["sx"]), float(e["sy"]))
+	# 竖屏可见世界宽度只有约 405，日月偏移收窄到 ±124，避免跑到画面外
+	var sun_pos := Vector2(ox + 640.0 + float(e["sx"]) * 0.62, float(e["sy"]))
 	var col: Color = e["sun"]
 	var sr: float = float(e["sr"])
 	var sg: float = float(e["sg"])
@@ -401,7 +402,7 @@ func _water(e: Dictionary) -> void:
 		var a := 0.10 + 0.10 * (0.5 + 0.5 * sin(t * 1.3 + float(i)))
 		draw_line(Vector2(xx, wy), Vector2(xx + ln, wy), Color(1, 1, 1, a + 0.06 * float(e["light"] - 0.6)), 1.6)
 	# 日月倒影
-	var ref_x := ox + 640.0 + float(e["sx"])
+	var ref_x := ox + 640.0 + float(e["sx"]) * 0.62
 	if float(e["sg"]) > 0.05:
 		var sc: Color = e["sun"]
 		for i in 9:

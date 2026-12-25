@@ -11,10 +11,38 @@ var scroll := 0.0
 var font: SystemFont
 var anim_t := 0.0
 
-const ITEM_X := 252.0
-const ITEM_W := 776.0
-const ITEM_H := 58.0
-const ITEM_GAP := 72.0
+const ITEM_X := 40.0
+const ITEM_W := 620.0
+const ITEM_H := 92.0
+const ITEM_GAP := 104.0
+
+## 把说明按宽度折成最多 max_lines 行（竖屏卡片窄，长说明折两行，超出加省略号）
+func _wrap_lines(text: String, max_w: float, fs: int, max_lines: int) -> Array:
+	var out: Array = []
+	var cur := ""
+	var truncated := false
+	for i in text.length():
+		var ch := text.substr(i, 1)
+		var cand := cur + ch
+		if cur != "" and font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+			out.append(cur)
+			if out.size() >= max_lines:
+				truncated = true
+				break
+			cur = ch
+		else:
+			cur = cand
+	if not truncated and cur != "":
+		if out.size() >= max_lines:
+			truncated = true
+		else:
+			out.append(cur)
+	if truncated and not out.is_empty():
+		var last := str(out[out.size() - 1])
+		while last.length() > 1 and font.get_string_size(last + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+			last = last.substr(0, last.length() - 1)
+		out[out.size() - 1] = last + "…"
+	return out
 
 var _style_norm: StyleBoxFlat
 var _style_hover: StyleBoxFlat
@@ -70,55 +98,57 @@ func _draw() -> void:
 
 		# 选中卡片左侧的暖色小竖条
 		if act:
-			draw_style_box(_style_bar, Rect2(r.position.x + 1.0, r.position.y + 14.0, 4.0, r.size.y - 28.0))
+			draw_style_box(_style_bar, Rect2(r.position.x + 1.0, r.position.y + 18.0, 4.0, r.size.y - 36.0))
 
 		# 序号圆牌
-		var badge_c := Vector2(r.position.x + 34.0, r.position.y + r.size.y * 0.5)
+		var badge_c := Vector2(r.position.x + 36.0, r.position.y + r.size.y * 0.5)
 		var badge_bg := Color(0.97, 0.81, 0.56, 0.16) if act else Color(0.62, 0.72, 0.86, 0.085)
-		draw_circle(badge_c, 12.5, badge_bg)
+		draw_circle(badge_c, 14.5, badge_bg)
 		var num_str := str(i + 1)
-		var nw := font.get_string_size(num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var nw := font.get_string_size(num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		var ncol := Color(0.98, 0.85, 0.62, 0.96) if act else Color(0.62, 0.71, 0.83, 0.82)
-		draw_string(font, Vector2(badge_c.x - nw * 0.5, badge_c.y + 4.2), num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ncol)
+		draw_string(font, Vector2(badge_c.x - nw * 0.5, badge_c.y + 4.6), num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ncol)
 
-		# 标题与说明
+		# 标题与说明（说明最多两行，超出省略）
 		var tcol := Color(0.98, 0.95, 0.89) if act else Color(0.78, 0.84, 0.91)
-		draw_string(font, Vector2(r.position.x + 62.0, r.position.y + 25.0), str(items[i]["title"]),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 19, tcol)
+		draw_string(font, Vector2(r.position.x + 66.0, r.position.y + 32.0), str(items[i]["title"]),
+			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 66.0 - 160.0, 20, tcol)
 		var dcol := Color(0.72, 0.79, 0.88) if act else Color(0.50, 0.58, 0.68)
-		draw_string(font, Vector2(r.position.x + 62.0, r.position.y + 45.0), str(items[i]["desc"]),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, dcol)
+		var dlines := _wrap_lines(str(items[i]["desc"]), r.size.x - 66.0 - 96.0, 13, 2)
+		for li in dlines.size():
+			draw_string(font, Vector2(r.position.x + 66.0, r.position.y + 55.0 + float(li) * 20.0), str(dlines[li]),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, dcol)
 
 		# 未内置音频的场景：右侧显示“需下载 / 已下载”
 		var sc := str(items[i]["scene"])
 		var dir := AudioStore.dir_for_scene(sc)
 		if dir != "" and not AudioStore.is_bundled(dir):
 			if AudioStore.is_ready(dir):
-				draw_string(font, Vector2(r.position.x + r.size.x - 148.0, r.position.y + 34.0), "已下载",
-					HORIZONTAL_ALIGNMENT_RIGHT, 70, 12, Color(0.57, 0.82, 0.66, 0.92))
+				draw_string(font, Vector2(r.position.x + r.size.x - 150.0, r.position.y + 79.0), "已下载",
+					HORIZONTAL_ALIGNMENT_RIGHT, 66, 12, Color(0.57, 0.82, 0.66, 0.92))
 			else:
-				draw_string(font, Vector2(r.position.x + r.size.x - 148.0, r.position.y + 34.0), "需下载",
-					HORIZONTAL_ALIGNMENT_RIGHT, 70, 12, Color(0.62, 0.76, 0.93, 0.88))
+				draw_string(font, Vector2(r.position.x + r.size.x - 150.0, r.position.y + 79.0), "需下载",
+					HORIZONTAL_ALIGNMENT_RIGHT, 66, 12, Color(0.62, 0.76, 0.93, 0.88))
 
 		# 收藏星标（点星标只切换收藏，不会进入场景）
 		var fav := FavoritesService.is_fav(sc)
 		var star := "★" if fav else "☆"
-		var star_sz := 22
+		var star_sz := 24
 		var sw := font.get_string_size(star, HORIZONTAL_ALIGNMENT_LEFT, -1, star_sz).x
-		var star_cx := r.position.x + r.size.x - 56.0
+		var star_cx := r.position.x + r.size.x - 52.0
 		var star_col := Color(0.98, 0.83, 0.55, 0.95) if fav else Color(0.62, 0.71, 0.83, 0.55)
 		if hov or act:
 			star_col.a = minf(1.0, star_col.a + 0.25)
-		draw_string(font, Vector2(star_cx - sw * 0.5, r.position.y + 36.0), star,
+		draw_string(font, Vector2(star_cx - sw * 0.5, r.position.y + 55.0), star,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, star_sz, star_col)
 
 		# 选中时的柔和右箭头
 		if act:
-			draw_string(font, Vector2(r.position.x + r.size.x - 25.0, r.position.y + 36.0), "›",
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.97, 0.83, 0.60, 0.55 + 0.28 * pulse))
+			draw_string(font, Vector2(r.position.x + r.size.x - 24.0, r.position.y + 56.0), "›",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.97, 0.83, 0.60, 0.55 + 0.28 * pulse))
 
 	# 上下渐隐，提示列表还能继续滑动
-	var content_h := float(items.size() - 1) * ITEM_GAP + ITEM_H
+	var content_h := 0.0 if items.is_empty() else float(items.size() - 1) * ITEM_GAP + ITEM_H
 	var max_s := maxf(0.0, content_h - size.y)
 	var fade_col := Color(0.041, 0.054, 0.088)
 	var fade_h := 38.0

@@ -18,7 +18,7 @@ const MARGIN_BOTTOM := 16.0
 
 var font: SystemFont
 var box: HBoxContainer
-var top_box: HBoxContainer
+var top_box: VBoxContainer
 var btn_quit: Button
 var btn_lamp: Button
 var btn_timer: Button
@@ -73,9 +73,9 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 
-	# 顶部功能条：省电 / 调音 / 收藏（放在屏幕上方中间，避开左上 HUD 与右上调音面板）
-	top_box = HBoxContainer.new()
-	top_box.add_theme_constant_override("separation", 10)
+	# 顶部功能条：省电 / 调音 / 收藏（竖屏时靠右上竖排，避开左上 HUD 与居中的调音面板）
+	top_box = VBoxContainer.new()
+	top_box.add_theme_constant_override("separation", 8)
 	top_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_box)
 
@@ -130,11 +130,12 @@ func _ready() -> void:
 	# 每次进入场景都重新获取一次最新 user_content.json；有变化时场景 0.5 秒内自动重读重排
 	ContentService.refresh()
 
-	# 公共调音面板（音频一 ~ 音频十）：默认展开，点「调音」按钮收起/展开
+	# 公共调音面板（音频一 ~ 音频十）：默认收起，点「调音」按钮展开/收起（省电模式里固定显示）
 	tune_panel = Control.new()
 	tune_panel.set_script(load("res://scripts/audio_panel.gd"))
 	tune_panel.size = size
 	add_child(tune_panel)
+	tune_panel.visible = false
 	_refresh_tune()
 
 	# 切场景时的音频下载遮罩 + 下载器（轻量版 APK 用；完整版音频都在包里，不会弹）
@@ -277,19 +278,22 @@ func _layout_power() -> void:
 	var h := size.y
 	_power_bg.position = Vector2.ZERO
 	_power_bg.size = size
-	_power_title.position = Vector2(0.0, h * 0.5 - 258.0)
-	_power_title.size = Vector2(w, 38.0)
-	_power_sub.position = Vector2(0.0, h * 0.5 - 214.0)
-	_power_sub.size = Vector2(w, 24.0)
 	_power_foot.position = Vector2(0.0, h - 40.0)
 	_power_foot.size = Vector2(w, 22.0)
 	_power_exit.position = Vector2(24.0, 20.0)
+	var title_y := h * 0.5 - 258.0
 	if tune_panel != null:
 		tune_panel.size = size
 		var ps: Vector2 = tune_panel.panel_size()
-		# 面板在标题下方居中
+		# 面板在竖屏中间居中，标题与副标题贴在面板上方
 		var cy := h * 0.5 + ps.y * 0.5 - 8.0
+		var ptop := cy - ps.y
+		title_y = ptop - 112.0
 		tune_panel.place(Vector2((w + ps.x) * 0.5, cy))
+	_power_title.position = Vector2(0.0, title_y)
+	_power_title.size = Vector2(w, 38.0)
+	_power_sub.position = Vector2(0.0, title_y + 44.0)
+	_power_sub.size = Vector2(w, 24.0)
 
 func _enter_power_saving() -> void:
 	if _power_saving:
@@ -464,14 +468,14 @@ func _process(dt: float) -> void:
 		_layout_power()
 		_tick_timer(dt)
 		return
-	# 底部按钮条贴左下；顶部功能条（省电/调音/收藏）居中靠上
+	# 底部按钮条贴左下；顶部功能条（省电/调音/收藏）靠右上竖排
 	box.position = Vector2(MARGIN_X, size.y - MARGIN_BOTTOM - box.size.y)
 	if top_box != null:
-		top_box.position = Vector2((size.x - top_box.size.x) * 0.5, 20.0)
+		top_box.position = Vector2(size.x - 16.0 - top_box.size.x, 16.0)
 	if tune_panel != null:
 		tune_panel.size = size
-		# 面板放右上角：右边距 20，上边距 20
-		tune_panel.place(Vector2(size.x - 20.0, 20.0 + tune_panel.panel_size().y))
+		# 竖屏：面板放右侧、HUD 与顶部按钮下方（顶边 y=172），默认收起
+		tune_panel.place(Vector2(size.x - 20.0, 172.0 + tune_panel.panel_size().y))
 	if dl_overlay != null:
 		dl_overlay.size = size
 	if chat != null:

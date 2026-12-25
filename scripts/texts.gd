@@ -4,16 +4,18 @@ extends Node2D
 ## 同一个坐标或 x 相近的框只要重叠，就把后来的那一条往上抬，保证永远不叠字
 
 const GROUND_Y := 560.0
-const FONT_SIZE := 16
-const META_SIZE := 11
-const LINE_H := 22.0
-const META_H := 16.0
-const MAX_TEXT_W := 320.0     # 单行文字的最大宽度，超了就折行
+const FONT_SIZE := 12     # 竖屏相机放大 1.78 倍后≈21 像素，和原来横屏的观感接近
+const META_SIZE := 9
+const LINE_H := 17.0
+const META_H := 13.0
+const MAX_TEXT_W := 240.0     # 单行文字的最大宽度（竖屏相机放大后 240 世界单位≈427 像素，不会被屏幕边缘裁掉）
 const PAD_X := 12.0           # 两个框之间横向至少留这么多
 const PAD_Y := 8.0            # 纵向至少留这么多
 
 var items: Array = []         # 每条: {x, y, text, who, date, a, lines, meta, w, h, bottom}
 var font: SystemFont
+## 相机中心世界 x（各场景主脚本每帧写入）：竖屏可见世界宽度只有约 405，字框贴到屏幕边缘时往屏内挪，避免被裁掉
+var cam_x := 0.0
 
 func _meta_of(m: Dictionary) -> String:
 	var who := str(m.get("who", ""))
@@ -105,19 +107,26 @@ func _draw() -> void:
 		var glow := Color(0.72, 0.86, 0.62, a * 0.25)
 		var lines: Array = m["lines"]
 
-		# 正文：左边缘就落在坐标 x 上，一行一行往右画
+		# 正文左边缘落在坐标 x 上；若字框会超出竖屏可见范围，就整体往屏内挪
+		var draw_x: float = x
+		if cam_x != 0.0:
+			var half := 204.0
+			if draw_x + w > cam_x + half:
+				draw_x = cam_x + half - w
+			if draw_x < cam_x - half:
+				draw_x = cam_x - half
 		var y := top + float(FONT_SIZE)
 		for ln in lines:
-			draw_string(font, Vector2(x + 1.0, y + 1.0), str(ln),
+			draw_string(font, Vector2(draw_x + 1.0, y + 1.0), str(ln),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, glow)
-			draw_string(font, Vector2(x, y), str(ln),
+			draw_string(font, Vector2(draw_x, y), str(ln),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
 			y += LINE_H
 
 		# 名字 · 时间，小一号，压在正文下面
 		var meta := str(m["meta"])
 		if meta != "":
-			draw_string(font, Vector2(x, top + lines.size() * LINE_H + 12.0), meta,
+			draw_string(font, Vector2(draw_x, top + lines.size() * LINE_H + 12.0), meta,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, META_SIZE, Color(0.64, 0.76, 0.64, a * 0.78))
 
 		# 一条极细的竖线，把字和地面上的坐标连起来

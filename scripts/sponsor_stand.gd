@@ -12,13 +12,13 @@ const PANEL_W := 112.0
 const PANEL_H := 104.0
 const LEG_H := 18.0
 const QR_SIZE := 84.0
-const INSET_RIGHT := 150.0   # 右立牌中心距路尽头（= 玩家 max_x）
-const GAP := 150.0           # 两块立牌中心间距
+const INSET_RIGHT := 70.0    # 右立牌中心距路尽头（= 玩家 max_x）；竖屏可见宽度约 405 世界单位，两块牌和上方文字要一起落在画面里
+const GAP := 130.0           # 两块立牌中心间距
 const FADE_SPEED := 7.0
-const HEAD_FONT_SIZE := 15
-const HEAD_LINE_H := 21.0
-const HEAD_MAX_W := 520.0
-const HEAD_BOTTOM := 404.0   # 最下面一行文字的基线（在牌面上方）
+const HEAD_FONT_SIZE := 12
+const HEAD_LINE_H := 17.0
+const HEAD_MAX_W := 420.0
+const HEAD_BOTTOM := 412.0   # 最下面一行文字的基线（在牌面上方）
 
 const TEXT_COLOR := Color(0.95, 0.92, 0.82)
 const GLOW_COLOR := Color(0.95, 0.86, 0.62, 0.22)
