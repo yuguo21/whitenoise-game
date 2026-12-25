@@ -116,7 +116,10 @@ func _build_world() -> void:
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 6.0
 	# 竖屏 720x1280：世界仍按 1280x720 的横向坐标绘制，相机放大 1280/720 让整幅 720 高的画面铺满竖屏
-	cam.zoom = Vector2(1.7777778, 1.7777778)
+	# 自适应屏幕高度：世界 720 高铺满实际视口高度，竖屏手机再长也没有黑边
+	var vs := get_viewport_rect().size
+	var zm := vs.y / 720.0
+	cam.zoom = Vector2(zm, zm)
 	add_child(cam)
 	cam.make_current()
 
@@ -133,7 +136,7 @@ func _build_world() -> void:
 	add_child(flash_layer)
 	flash_rect = ColorRect.new()
 	flash_rect.color = Color(0.85, 0.90, 1.0, 0.0)
-	flash_rect.size = Vector2(720, 1280)
+	flash_rect.size = get_viewport_rect().size
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_layer.add_child(flash_rect)
 
@@ -191,7 +194,7 @@ func _build_hud() -> void:
 	add_child(hud_layer)
 	hud = Control.new()
 	hud.set_script(load("res://scripts/hud.gd"))
-	hud.size = Vector2(720, 1280)
+	hud.size = get_viewport_rect().size
 	hud_layer.add_child(hud)
 	_build_bar()
 
@@ -201,7 +204,7 @@ func _build_bar() -> void:
 	add_child(bar_layer)
 	bar = Control.new()
 	bar.set_script(load("res://scripts/control_bar.gd"))
-	bar.size = Vector2(720, 1280)
+	bar.size = get_viewport_rect().size
 	bar_layer.add_child(bar)
 	bar.lamp_toggled.connect(_on_bar_lamp)
 	bar.auto_toggled.connect(_on_bar_auto)
@@ -268,8 +271,9 @@ func _process(dt: float) -> void:
 	if texts_layer != null:
 		texts_layer.set("cam_x", center.x)
 	# 竖屏：相机放大 1280/720 倍，世界坐标映到 720x1280 画布坐标要乘缩放系数（屏幕中心仍是 (360, 640)）
-	var zf := 1280.0 / 720.0
-	rain_field.beam_origin = (flashlight.beam_origin() - center) * zf + Vector2(360.0, 640.0)
+	var vs := get_viewport_rect().size
+	var zf := vs.y / 720.0
+	rain_field.beam_origin = (flashlight.beam_origin() - center) * zf + vs * 0.5
 	rain_field.beam_dir = flashlight.beam_dir()
 	rain_field.beam_half = flashlight.beam_half
 	rain_field.beam_range = flashlight.beam_range * zf

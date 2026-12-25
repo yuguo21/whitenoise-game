@@ -34,8 +34,11 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if font == null or text == "":
 		return
-	var sz := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, MAX_W, FS)
-	var ox := -MAX_W * 0.5
+	# 可见世界宽度随屏幕高度变化：长屏时自动收窄折行宽度，避免文字超出屏幕
+	var vw := get_viewport_rect().size.x / maxf(0.001, get_viewport().get_canvas_transform().get_scale().x)
+	var mw := minf(MAX_W, maxf(160.0, vw - 20.0))
+	var sz := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, mw, FS)
+	var ox := -mw * 0.5
 	var oy := -sz.y
-	draw_multiline_string(font, Vector2(ox + 1.0, oy + 2.0), text, HORIZONTAL_ALIGNMENT_CENTER, MAX_W, FS, -1, Color(0, 0, 0, 0.85))
-	draw_multiline_string(font, Vector2(ox, oy), text, HORIZONTAL_ALIGNMENT_CENTER, MAX_W, FS, -1, Color(0.92, 0.94, 1.0))
+	draw_multiline_string(font, Vector2(ox + 1.0, oy + 2.0), text, HORIZONTAL_ALIGNMENT_CENTER, mw, FS, -1, Color(0, 0, 0, 0.85))
+	draw_multiline_string(font, Vector2(ox, oy), text, HORIZONTAL_ALIGNMENT_CENTER, mw, FS, -1, Color(0.92, 0.94, 1.0))

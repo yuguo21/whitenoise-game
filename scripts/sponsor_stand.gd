@@ -89,9 +89,24 @@ func _load_tex(path: String) -> Texture2D:
 			return ImageTexture.create_from_image(img)
 	return null
 
+## 当前可见的世界宽度（竖屏越高、相机放大越多，可见宽度越窄）
+func _view_world_width() -> float:
+	var z := get_viewport().get_canvas_transform().get_scale().x
+	if z <= 0.001:
+		return 405.0
+	return get_viewport_rect().size.x / z
+
+## 16:9 竖屏保持用户调好的 INSET_RIGHT；更长的屏幕适当内收，保证两块立牌都在屏内
+func _inset() -> float:
+	var vw := _view_world_width()
+	return maxf(30.0, INSET_RIGHT - maxf(0.0, 405.0 - vw) * 0.62)
+
+func _head_max_w() -> float:
+	return minf(HEAD_MAX_W, maxf(200.0, _view_world_width() - 90.0))
+
 ## i=0 左牌，i=1 右牌；都贴在路的尽头内侧
 func _board_x(i: int, end_x: float) -> float:
-	return end_x - INSET_RIGHT - float(1 - i) * GAP
+	return end_x - _inset() - float(1 - i) * GAP
 
 ## 光照判定（和 12 个场景主脚本里照字的规则完全一致）
 func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: float) -> float:
@@ -151,7 +166,7 @@ func _draw() -> void:
 		lines.append_array(_wrap(perk))
 	if lines.is_empty():
 		return
-	var cx_mid := end_x - INSET_RIGHT - GAP * 0.5
+	var cx_mid := end_x - _inset() - GAP * 0.5
 	var y := HEAD_BOTTOM - float(lines.size() - 1) * HEAD_LINE_H
 	for ln in lines:
 		var w := font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x
@@ -201,7 +216,7 @@ func _wrap(text: String) -> Array:
 		for i in para.length():
 			var ch := para[i]
 			var trial := cur + ch
-			if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x > HEAD_MAX_W:
+			if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD_FONT_SIZE).x > _head_max_w():
 				lines.append(cur)
 				cur = ch
 			else:

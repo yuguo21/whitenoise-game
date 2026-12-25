@@ -2,8 +2,10 @@ extends Control
 ## 公共下载遮罩：场景音频按需下载 / 宠物模块（本地模型组件）按需下载 共用
 ## 显示进度条、下载确认、取消/重试按钮；由 control_bar.gd 控制显示与填充数据
 
-## 竖屏 720x1280：面板居中
-const PANEL := Rect2(40, 430, 640, 380)
+## 面板按实际屏幕尺寸居中（竖屏 720x1280 时仍是 Rect2(40, 430, 640, 380)）
+func _panel() -> Rect2:
+	var w := minf(640.0, maxf(280.0, size.x - 80.0))
+	return Rect2((size.x - w) * 0.5, maxf(80.0, (size.y - 380.0) * 0.5 - 20.0), w, 380.0)
 const BTN_W := 180.0
 const BTN_H := 48.0
 
@@ -85,17 +87,18 @@ func hide_overlay() -> void:
 
 func _buttons() -> Array:
 	var out: Array = []
-	var cy := PANEL.position.y + PANEL.size.y - 76.0
+	var pr := _panel()
+	var cy := pr.position.y + pr.size.y - 76.0
 	if state == "confirm":
 		var gap := 32.0
-		var x0 := PANEL.position.x + (PANEL.size.x - BTN_W * 2.0 - gap) * 0.5
+		var x0 := pr.position.x + (pr.size.x - BTN_W * 2.0 - gap) * 0.5
 		out.append({"id": "download", "label": "下载", "rect": Rect2(x0, cy, BTN_W, BTN_H)})
 		out.append({"id": "cancel", "label": "取消", "rect": Rect2(x0 + BTN_W + gap, cy, BTN_W, BTN_H)})
 	elif state == "downloading":
-		out.append({"id": "cancel", "label": "取消", "rect": Rect2(PANEL.position.x + (PANEL.size.x - BTN_W) * 0.5, cy, BTN_W, BTN_H)})
+		out.append({"id": "cancel", "label": "取消", "rect": Rect2(pr.position.x + (pr.size.x - BTN_W) * 0.5, cy, BTN_W, BTN_H)})
 	elif state == "error":
 		var gap := 32.0
-		var x0 := PANEL.position.x + (PANEL.size.x - BTN_W * 2.0 - gap) * 0.5
+		var x0 := pr.position.x + (pr.size.x - BTN_W * 2.0 - gap) * 0.5
 		out.append({"id": "retry", "label": "重试", "rect": Rect2(x0, cy, BTN_W, BTN_H)})
 		out.append({"id": "cancel", "label": "返回", "rect": Rect2(x0 + BTN_W + gap, cy, BTN_W, BTN_H)})
 	return out
@@ -111,10 +114,11 @@ func _draw() -> void:
 	if font == null:
 		return
 	draw_rect(Rect2(0, 0, size.x, size.y), Color(0.01, 0.012, 0.018, 0.88))
-	draw_rect(PANEL, Color(0.055, 0.07, 0.095, 0.98))
-	draw_rect(PANEL, Color(0.20, 0.26, 0.34), false, 1.5)
-	var cx := PANEL.position.x + PANEL.size.x * 0.5
-	var x0 := PANEL.position.x + 50.0
+	var pr := _panel()
+	draw_rect(pr, Color(0.055, 0.07, 0.095, 0.98))
+	draw_rect(pr, Color(0.20, 0.26, 0.34), false, 1.5)
+	var cx := pr.position.x + pr.size.x * 0.5
+	var x0 := pr.position.x + 50.0
 
 	var head := head_text
 	if state == "done":
@@ -122,15 +126,15 @@ func _draw() -> void:
 	elif state == "error":
 		head = "下载失败"
 	var hw := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	draw_string(font, Vector2(cx - hw * 0.5, PANEL.position.y + 48.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.90, 0.94, 0.98))
-	draw_string(font, Vector2(x0, PANEL.position.y + 82.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.62, 0.72, 0.84))
-	draw_multiline_string(font, Vector2(x0, PANEL.position.y + 108.0), desc_text, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 13, 2, Color(0.42, 0.50, 0.60))
+	draw_string(font, Vector2(cx - hw * 0.5, pr.position.y + 48.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.90, 0.94, 0.98))
+	draw_string(font, Vector2(x0, pr.position.y + 82.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.62, 0.72, 0.84))
+	draw_multiline_string(font, Vector2(x0, pr.position.y + 108.0), desc_text, HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 100.0, 13, 2, Color(0.42, 0.50, 0.60))
 
 	if state == "confirm":
-		draw_multiline_string(font, Vector2(x0, PANEL.position.y + 190.0), "点击「下载」开始，下载过程中可随时取消；不下载不影响正常游玩。", HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 15, 3, Color(0.72, 0.80, 0.90))
+		draw_multiline_string(font, Vector2(x0, pr.position.y + 190.0), "点击「下载」开始，下载过程中可随时取消；不下载不影响正常游玩。", HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 100.0, 15, 3, Color(0.72, 0.80, 0.90))
 	else:
 		# 进度条
-		var bar := Rect2(x0, PANEL.position.y + 164.0, PANEL.size.x - 100.0, 16.0)
+		var bar := Rect2(x0, pr.position.y + 164.0, pr.size.x - 100.0, 16.0)
 		draw_rect(bar, Color(0.12, 0.15, 0.20))
 		var ratio := 0.0
 		if total_bytes > 0:
@@ -143,11 +147,11 @@ func _draw() -> void:
 		var mb_done := float(done_bytes) / 1048576.0
 		var mb_total := float(total_bytes) / 1048576.0
 		var line := "%.1f / %.1f MB    文件 %d / %d    %d%%" % [mb_done, mb_total, files_done, files_total, int(ratio * 100.0)]
-		draw_string(font, Vector2(x0, PANEL.position.y + 210.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.78, 0.85, 0.92))
+		draw_string(font, Vector2(x0, pr.position.y + 210.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.78, 0.85, 0.92))
 
 	if message != "":
 		var mcol := Color(0.92, 0.46, 0.42) if state == "error" else Color(0.46, 0.84, 0.62)
-		draw_multiline_string(font, Vector2(x0, PANEL.position.y + 246.0), message, HORIZONTAL_ALIGNMENT_LEFT, PANEL.size.x - 100.0, 14, 2, mcol)
+		draw_multiline_string(font, Vector2(x0, pr.position.y + 246.0), message, HORIZONTAL_ALIGNMENT_LEFT, pr.size.x - 100.0, 14, 2, mcol)
 
 	for b in _buttons():
 		var r: Rect2 = b["rect"]

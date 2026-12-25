@@ -2,10 +2,14 @@ extends Node2D
 ## 屏幕空间雨水：雨线 + 地面溅射，强度由 main.gd 的 rain 控制
 ## 手电筒光锥扫到的那部分雨丝会被照亮（main.gd 每帧写入 beam_* 参数）
 
-const SCREEN := Vector2(720, 1280)
-## 地面在竖屏画布上的位置：世界 y=560 → (560-360)*1280/720+640 ≈ 996
-const GROUND_SCREEN_Y := 996.0
 const MAX_DROPS := 700
+
+## 当前画布尺寸与地面高度都按实际视口算（世界 y=560 线性映射到屏幕 560/720 处）
+func _screen() -> Vector2:
+	return get_viewport_rect().size
+
+func _ground_y() -> float:
+	return get_viewport_rect().size.y * (560.0 / 720.0)
 
 var intensity := 0.0
 var wind := 0.0
@@ -46,11 +50,13 @@ func _process(dt: float) -> void:
 		_drops.remove_at(_drops.size() - 1)
 
 	var slant := wind * 340.0
+	var scr := _screen()
+	var gy := _ground_y()
 	for d in _drops:
 		var p: Vector2 = d["p"] + Vector2(slant * dt, float(d["spd"]) * dt)
-		if p.y > GROUND_SCREEN_Y or p.x < -200.0 or p.x > SCREEN.x + 200.0:
-			if p.y > GROUND_SCREEN_Y and _splashes.size() < 160 and randf() < 0.35:
-				_splashes.append({"p": Vector2(p.x, GROUND_SCREEN_Y - randf_range(0.0, 6.0)), "life": 0.22})
+		if p.y > gy or p.x < -200.0 or p.x > scr.x + 200.0:
+			if p.y > gy and _splashes.size() < 160 and randf() < 0.35:
+				_splashes.append({"p": Vector2(p.x, gy - randf_range(0.0, 6.0)), "life": 0.22})
 			d["p"] = _new_drop(false)["p"]
 		else:
 			d["p"] = p
@@ -63,9 +69,11 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _new_drop(anywhere: bool) -> Dictionary:
-	var y := randf_range(-60.0, GROUND_SCREEN_Y) if anywhere else randf_range(-80.0, -10.0)
+	var scr := _screen()
+	var gy := _ground_y()
+	var y := randf_range(-60.0, gy) if anywhere else randf_range(-80.0, -10.0)
 	return {
-		"p": Vector2(randf_range(-120.0, SCREEN.x + 120.0), y),
+		"p": Vector2(randf_range(-120.0, scr.x + 120.0), y),
 		"len": randf_range(12.0, 30.0),
 		"spd": randf_range(900.0, 1500.0),
 	}

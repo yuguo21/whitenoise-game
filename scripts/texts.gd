@@ -109,7 +109,8 @@ func _draw() -> void:
 		# 正文左边缘落在坐标 x 上；若字框会超出竖屏可见范围，就整体往屏内挪
 		var draw_x: float = x
 		if cam_x != 0.0:
-			var half := 204.0
+			# 实际可见世界半宽随屏幕高度/缩放变化，保证字框永远留在屏内
+			var half := get_viewport_rect().size.x * 0.5 / maxf(0.001, get_viewport().get_canvas_transform().get_scale().x) - 2.0
 			if draw_x + w > cam_x + half:
 				draw_x = cam_x + half - w
 			if draw_x < cam_x - half:

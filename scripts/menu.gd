@@ -63,15 +63,15 @@ const ITEMS := [
 	},
 ]
 
-## 竖屏 720x1280
-const W := 720.0
-const H := 1280.0
+## 竖屏基准 720x1280，实际 W/H 在 _ready 里按当前视口读取（长屏手机自动加高）
+var W := 720.0
+var H := 1280.0
 const ITEM_X := 40.0
 const ITEM_W := 620.0
 const ITEM_H := 92.0
 const ITEM_GAP := 104.0
 const LIST_TOP := 360.0
-const LIST_H := 760.0
+var LIST_H := 760.0
 const DRAG_THRESH := 8.0
 const TAP_MS := 500
 const FAV_CHIP := Rect2(44.0, 42.0, 190.0, 42.0)
@@ -122,6 +122,10 @@ func _ready() -> void:
 	title_font = SystemFont.new()
 	title_font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "Arial"])
 	title_font.font_weight = 600
+	var vs := get_viewport_rect().size
+	W = vs.x
+	H = vs.y
+	LIST_H = maxf(360.0, H - LIST_TOP - 160.0)
 	_build_ambient()
 
 	# 列表区：独立子 Control，负责裁剪，自带裁剪绘制脚本
@@ -232,7 +236,7 @@ func _build_ambient() -> void:
 	rng.seed = 20261222
 	for i in 46:
 		_stars.append({
-			"pos": Vector2(rng.randf_range(24.0, 696.0), rng.randf_range(20.0, 1100.0)),
+			"pos": Vector2(rng.randf_range(24.0, W - 24.0), rng.randf_range(20.0, H * 0.86)),
 			"r": rng.randf_range(0.7, 1.9),
 			"base": rng.randf_range(0.10, 0.30),
 			"amp": rng.randf_range(0.08, 0.24),
@@ -244,8 +248,8 @@ func _build_ambient() -> void:
 		var left := i % 2 == 0
 		_fireflies.append({
 			"pos": Vector2(
-				rng.randf_range(26.0, 170.0) if left else rng.randf_range(550.0, 694.0),
-				rng.randf_range(220.0, 1210.0)
+				rng.randf_range(26.0, 170.0) if left else rng.randf_range(W - 170.0, W - 26.0),
+				rng.randf_range(220.0, H * 0.94)
 			),
 			"rx": rng.randf_range(10.0, 26.0),
 			"ry": rng.randf_range(8.0, 20.0),
@@ -697,13 +701,13 @@ func _draw_sky(rv: float, t: float) -> void:
 
 	# 标题背后缓慢呼吸的暖光
 	var breath := 0.82 + 0.18 * sin(t * 0.75)
-	_draw_glow(Vector2(360.0, 252.0), 420.0, Color(0.95, 0.78, 0.54, 0.22 * rv * breath))
+	_draw_glow(Vector2(W * 0.5, 252.0), 420.0, Color(0.95, 0.78, 0.54, 0.22 * rv * breath))
 
 func _draw_hills(rv: float) -> void:
 	var far := PackedVector2Array()
 	far.append(Vector2(0.0, H))
 	for x in range(0, int(W) + 1, 24):
-		var y := 1130.0 + sin(float(x) * 0.013 + 0.4) * 16.0 + sin(float(x) * 0.034) * 5.0
+		var y := (H - 150.0) + sin(float(x) * 0.013 + 0.4) * 16.0 + sin(float(x) * 0.034) * 5.0
 		far.append(Vector2(float(x), y))
 	far.append(Vector2(W, H))
 	draw_colored_polygon(far, Color(0.062, 0.090, 0.132, 0.55 * rv))
@@ -711,7 +715,7 @@ func _draw_hills(rv: float) -> void:
 	var near := PackedVector2Array()
 	near.append(Vector2(0.0, H))
 	for x in range(0, int(W) + 1, 24):
-		var y := 1196.0 + sin(float(x) * 0.011 + 2.2) * 12.0 + sin(float(x) * 0.028 + 1.0) * 4.0
+		var y := (H - 84.0) + sin(float(x) * 0.011 + 2.2) * 12.0 + sin(float(x) * 0.028 + 1.0) * 4.0
 		near.append(Vector2(float(x), y))
 	near.append(Vector2(W, H))
 	draw_colored_polygon(near, Color(0.038, 0.055, 0.086, 0.80 * rv))
@@ -754,9 +758,9 @@ func _draw_title(rv: float, t: float) -> void:
 	# 标题下的细线与小光点
 	var shimmer := 0.78 + 0.22 * sin(t * 0.9 + 0.8)
 	var orn := Color(0.95, 0.80, 0.56, 0.30 * rv * shimmer)
-	draw_line(Vector2(360.0 - 126.0, 294.0), Vector2(360.0 - 28.0, 294.0), orn, 1.0, true)
-	draw_line(Vector2(360.0 + 28.0, 294.0), Vector2(360.0 + 126.0, 294.0), orn, 1.0, true)
-	draw_circle(Vector2(360.0, 294.0), 2.6, Color(0.98, 0.85, 0.61, 0.55 * rv * shimmer))
+	draw_line(Vector2(W * 0.5 - 126.0, 294.0), Vector2(W * 0.5 - 28.0, 294.0), orn, 1.0, true)
+	draw_line(Vector2(W * 0.5 + 28.0, 294.0), Vector2(W * 0.5 + 126.0, 294.0), orn, 1.0, true)
+	draw_circle(Vector2(W * 0.5, 294.0), 2.6, Color(0.98, 0.85, 0.61, 0.55 * rv * shimmer))
 
 	# 温柔的一句
 	var sub := "夜色很轻，选一处想去的地方，让声音陪你慢慢走。"
