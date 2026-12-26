@@ -406,6 +406,17 @@ func _process(_dt: float) -> void:
 		_acc += got_text
 		chunk.emit(got_text)
 	if not bool(_native.is_busy()):
+		# 生成线程可能在上面 poll 与 is_busy 之间刚吐出最后一段：排空一次再结束，
+		# 避免最后一段（或整条短回复）丢掉、finished 收到空串导致这一轮没有记录
+		var tail := ""
+		while true:
+			var rest: String = str(_native.poll())
+			if rest == "":
+				break
+			tail += rest
+		if tail != "":
+			_acc += tail
+			chunk.emit(tail)
 		var err: String = str(_native.last_error())
 		_busy = false
 		if err != "" and _acc == "":

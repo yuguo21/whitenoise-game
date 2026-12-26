@@ -49,6 +49,9 @@ var _log_clear_armed := 0.0
 var _log_wrap_w := 0.0
 var _log_fs_key := "small"
 var _log_size_btns: Dictionary = {}
+var _pending_idx := -1       # 当前正在生成的那一轮在 _log 里的下标（-1 表示没有）
+var _last_stream_save_ms := 0
+var _last_stream_scroll_ms := 0
 
 # 人设面板
 var _personas: Dictionary = {}   # {"dog": "...", "cat": "...", "pig": "...", "deer": "..."}
@@ -115,6 +118,7 @@ func set_enabled(on: bool) -> void:
 		LlmService.typing = false
 		DisplayServer.virtual_keyboard_hide()
 		_ai_token += 1
+		_abort_pending_round()
 		if _ai_active:
 			_ai_active = false
 			LlmService.cancel()
@@ -136,6 +140,7 @@ func _on_pet_changed() -> void:
 
 func _exit_tree() -> void:
 	LlmService.typing = false
+	_abort_pending_round()
 	if _ai_active:
 		_ai_active = false
 		LlmService.cancel()
@@ -382,6 +387,13 @@ func _process(dt: float) -> void:
 	if not _enabled:
 		return
 	_layout_row()
+	# 生成过程中每 0.4 秒把正在流出来的半句落一次盘，应用被系统杀掉也不丢
+	if _pending_idx >= 0 and _pending_idx < _log.size():
+		var item: Dictionary = _log[_pending_idx]
+		var now_ms := Time.get_ticks_msec()
+		if bool(item.get("pending", false)) and str(item.get("a", "")) != "" and now_ms - _last_stream_save_ms >= 400:
+			_last_stream_save_ms = now_ms
+			_save_log()
 	if _status_hold > 0.0:
 		_status_hold -= dt
 		if _status_hold <= 0.0 and not _ai_active:
@@ -504,6 +516,8 @@ func _submit() -> void:
 	_send_text(text)
 
 func _send_text(text: String) -> void:
+	# 上一轮还在生成：先把玩家原话和已生成的半句存进聊天记录，再按最新一条消息回复
+	_abort_pending_round()
 	_user_text = text
 	_model_text = ""
 	_cry_emitted = false
@@ -525,6 +539,8 @@ func _start_generation(model_input: String, original_text: String) -> void:
 	_model_text = model_input
 	_ai_active = true
 	_ai_buf = ""
+	# 先把玩家这一句立刻记进聊天记录并落盘，再开始生成；回复完成后原地补上
+	_begin_log_round()
 	# 不设倒计时：状态一直显示到模型回答完，或者启动/推理失败为止
 	_set_status("宠物正在想…")
 	var pet := _pet()
@@ -552,21 +568,21 @@ func _on_chunk(text: String) -> void:
 	var shown := _visible_text(_ai_buf)
 	_check_ai_cry(shown)
 	# 不限语种，只挡对话模板标记；换行/制表等控制符在气泡里显示成空格（长回复可跨段）
-	var clean := ""
-	for i in shown.length():
-		var c := shown.unicode_at(i)
-		if c == 9 or c == 10 or c == 13:
-			clean += " "
-		elif c >= 32:
-			clean += char(c)
-	if clean.contains("<|") or clean.contains("im_start"):
+	var clean := _stream_clean(shown)
+	if clean == "":
 		return
+	# 边生成边补到聊天记录里，打开记录面板或中途退出也不会丢
+	_update_pending_stream(clean)
 	var pet := _pet()
 	if pet != null and pet.has_method("chat_stream"):
-		pet.chat_stream(clean.strip_edges())
+		pet.chat_stream(clean)
 
 func _on_finished(text: String) -> void:
-	if not _enabled or not _ai_active or text == "":
+	if not _enabled or not _ai_active:
+		return
+	if text.strip_edges() == "":
+		_ai_active = false
+		_end_no_reply("模型返回空回复")
 		return
 	_check_ai_cry(_visible_text(text))
 	var final_text := _normalize_reply(text.strip_edges())
@@ -576,10 +592,11 @@ func _on_finished(text: String) -> void:
 		LlmService._log("模型回复通过校验：%s" % final_text)
 		if "--debug-llm" in OS.get_cmdline_user_args():
 			print("[chat] 模型回复：%s" % final_text)
+		# 先把完整回复写进聊天记录并落盘，再让宠物气泡显示，避免界面异常影响记录
+		_record_round(final_text)
 		var pet := _pet()
 		if pet != null and pet.has_method("chat_finish"):
 			pet.chat_finish(final_text)
-		_record_round(final_text)
 	else:
 		_end_no_reply("回复未通过校验：%s" % final_text)
 
@@ -589,10 +606,11 @@ func _on_failed(reason: String) -> void:
 	_ai_active = false
 	_end_no_reply("模型调用失败：%s" % reason)
 
-## 模型没给出可用回复时（启动失败 / 推理失败 / 回复未通过校验）：只结束等待，
-## 不输出任何本地保底话术，也不把这一轮写进聊天记录
+## 模型没给出可用回复时（启动失败 / 推理失败 / 回复未通过校验）：结束等待，不输出本地保底话术；
+## 这一轮已经记录的玩家原话和已生成的半句保留在聊天记录里，不会整轮消失
 func _end_no_reply(reason: String) -> void:
 	_ai_active = false
+	_abort_pending_round()
 	LlmService._log("本轮无回复：" + reason)
 	if "--debug-llm" in OS.get_cmdline_user_args():
 		print("[chat] 本轮无回复：%s" % reason)
@@ -861,10 +879,122 @@ func _on_persona_save_pressed() -> void:
 
 # ---------- 聊天记录：持久化 + 查看面板 ----------
 
+## 流式文本清洗：控制符转空格，挡对话模板标记
+func _stream_clean(shown: String) -> String:
+	var clean := ""
+	for i in shown.length():
+		var c := shown.unicode_at(i)
+		if c == 9 or c == 10 or c == 13:
+			clean += " "
+		elif c >= 32:
+			clean += char(c)
+	if clean.contains("<|") or clean.contains("im_start"):
+		return ""
+	return clean.strip_edges()
+
+func _visible_stream_clean() -> String:
+	if _ai_buf == "":
+		return ""
+	return _stream_clean(_visible_text(_ai_buf))
+
+## 玩家发出消息时先建一条记录（pending=true），保证立刻能落盘、能在面板看到
+func _begin_log_round() -> void:
+	if _pending_idx >= 0:
+		_abort_pending_round()
+	var u := _user_text.strip_edges()
+	if u == "":
+		_pending_idx = -1
+		return
+	_log.append({
+		"t": int(Time.get_unix_time_from_system()),
+		"pet": str(PetService.pet_id),
+		"u": u.substr(0, 120),
+		"a": "",
+		"pending": true,
+	})
+	while _log.size() > LOG_MAX_ROUNDS:
+		_log.pop_front()
+	_pending_idx = _log.size() - 1
+	_last_stream_save_ms = Time.get_ticks_msec()
+	_last_stream_scroll_ms = _last_stream_save_ms
+	_save_log()
+	if _log_open:
+		_refresh_log_panel(true)
+
+## 生成过程中把已经流出来的文字写进当前这条记录，面板开着时同步刷新最后一行
+func _update_pending_stream(clean: String) -> void:
+	if _pending_idx < 0 or _pending_idx >= _log.size():
+		return
+	var item: Dictionary = _log[_pending_idx]
+	if not bool(item.get("pending", false)):
+		return
+	item["a"] = clean.substr(0, MAX_REPLY_CHARS)
+	if _log_open:
+		_update_pending_log_label()
+		var now := Time.get_ticks_msec()
+		if now - _last_stream_scroll_ms >= 400:
+			_last_stream_scroll_ms = now
+			_scroll_log_to_bottom()
+
+## 把内存里正在生成的半句同步进当前记录（打开记录面板 / 取消 / 退出场景时用）
+func _sync_pending_from_stream() -> void:
+	if _pending_idx < 0 or _pending_idx >= _log.size():
+		return
+	var item: Dictionary = _log[_pending_idx]
+	if not bool(item.get("pending", false)):
+		return
+	var clean := _visible_stream_clean()
+	if clean != "":
+		item["a"] = clean.substr(0, MAX_REPLY_CHARS)
+
+## 只改聊天记录面板里最后一条的宠物回复文字，不重建列表
+func _update_pending_log_label() -> void:
+	if _log_list == null or _pending_idx < 0 or _pending_idx >= _log.size():
+		return
+	var item: Dictionary = _log[_pending_idx]
+	var children := _log_list.get_children()
+	for i in range(children.size() - 1, -1, -1):
+		var box = children[i]
+		if box is VBoxContainer and box.get_child_count() >= 2:
+			var lb = box.get_child(1)
+			if lb is Label:
+				var info: Dictionary = PetData.PETS.get(str(item.get("pet", "dog")), {})
+				var pet_name := str(info.get("name", "宠物"))
+				var reply := str(item.get("a", "")).strip_edges()
+				if reply == "":
+					reply = "…"
+				lb.text = pet_name + "：" + reply
+				break
+
+## 结束当前这条 pending 记录：有完整回复就覆盖，否则保留已生成的半句
+func _finalize_pending_round(reply: String) -> void:
+	if _pending_idx < 0 or _pending_idx >= _log.size():
+		_pending_idx = -1
+		return
+	var item: Dictionary = _log[_pending_idx]
+	var a := reply.strip_edges()
+	if a != "":
+		item["a"] = a.substr(0, MAX_REPLY_CHARS)
+	item.erase("pending")
+	_pending_idx = -1
+	_save_log()
+	if _log_open:
+		_refresh_log_panel(true)
+
+## 中断当前生成（切宠物、切场景、退省电、后台、发新消息）时先把这一轮保存下来
+func _abort_pending_round() -> void:
+	if _pending_idx < 0:
+		return
+	_sync_pending_from_stream()
+	_finalize_pending_round("")
+
 ## 把本题玩家原话和宠物回复写进内存与 user://chat_history.json
 func _record_round(reply: String) -> void:
-	var u := _user_text.strip_edges()
 	var a := reply.strip_edges()
+	if _pending_idx >= 0 and _pending_idx < _log.size():
+		_finalize_pending_round(a)
+		return
+	var u := _user_text.strip_edges()
 	if u == "" or a == "":
 		return
 	_log.append({
@@ -900,7 +1030,8 @@ func _load_log() -> void:
 			continue
 		var u := str(it.get("u", "")).strip_edges()
 		var a := str(it.get("a", "")).strip_edges()
-		if u == "" or a == "":
+		# 玩家原话不为空就保留：中途没回复完的记录也还在，不会整条丢
+		if u == "":
 			continue
 		_log.append({
 			"t": int(it.get("t", 0)),
@@ -927,6 +1058,10 @@ func _on_log_pressed() -> void:
 		_edit.release_focus()
 	LlmService.typing = false
 	DisplayServer.virtual_keyboard_hide()
+	# 打开面板时把正在生成的半句也同步进来，不等到回答结束才出现
+	_sync_pending_from_stream()
+	if _pending_idx >= 0:
+		_save_log()
 	_log_open = true
 	_style_log_size_btns()
 	_refresh_log_panel(true)
@@ -985,7 +1120,10 @@ func _make_log_round(item: Dictionary) -> VBoxContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 2)
 	box.add_child(_make_log_line("你：" + str(item.get("u", "")), Color(0.80, 0.90, 1.0), _log_fit_w()))
-	box.add_child(_make_log_line(pet_name + "：" + str(item.get("a", "")), Color(0.84, 0.88, 0.94), _log_fit_w()))
+	var reply := str(item.get("a", "")).strip_edges()
+	if reply == "":
+		reply = "…" if bool(item.get("pending", false)) else "（未回复）"
+	box.add_child(_make_log_line(pet_name + "：" + reply, Color(0.84, 0.88, 0.94), _log_fit_w()))
 	return box
 
 func _log_fit_w() -> float:
