@@ -1,5 +1,5 @@
 extends Control
-## 白夜行 · 开始菜单：夜色、月光与缓慢流动的萤火，选一个声音世界走进去
+## Symbio · 开始菜单：夜色、月光与缓慢流动的萤火，选一个声音世界走进去
 ## 手机端：轻点两下进入，按住列表上下滑动；桌面端仍兼容键盘与鼠标操作
 ## 轻量版 APK：未内置音频的场景在进入前先自动下载该场景的音频包（显示进度遮罩，可取消/重试）
 
@@ -739,8 +739,8 @@ func _draw_title(rv: float, t: float) -> void:
 	var chars: Array = []
 	var total_w := 0.0
 	var size := 90
-	var spacing := 26.0
-	for ch in "白夜行":
+	var spacing := 10.0
+	for ch in "Symbio":
 		var w := title_font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		chars.append([ch, w])
 		total_w += w

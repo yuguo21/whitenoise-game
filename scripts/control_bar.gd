@@ -226,7 +226,7 @@ func _build_power_ui() -> void:
 	move_child(_power_bg, 0)
 
 	_power_title = Label.new()
-	_power_title.text = "白夜行 · 省电播放"
+	_power_title.text = "Symbio · 省电播放"
 	_power_title.add_theme_font_override("font", font)
 	_power_title.add_theme_font_size_override("font_size", 26)
 	_power_title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.82, 0.96))

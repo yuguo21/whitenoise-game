@@ -3,7 +3,7 @@
 param(
     [string]$Godot = 'D:\game\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe',
     [string]$Project = 'D:\WorkSpace\myNoise\game2d',
-    [string]$OutApk = 'build\whitenoise_lite.apk'
+    [string]$OutApk = 'build\Symbio_lite.apk'
 )
 $ErrorActionPreference = 'Stop'
 
