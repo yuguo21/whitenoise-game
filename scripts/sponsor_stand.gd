@@ -191,7 +191,8 @@ func _draw_board(cx: float, b: Dictionary, a: float) -> void:
 	draw_rect(Rect2(left + 2.0, top + 2.0, PANEL_W - 4.0, PANEL_H - 4.0), Color(0.90, 0.82, 0.60, 0.14 * a), true)
 	var qr_x := cx - QR_SIZE * 0.5
 	var qr_y := top + (PANEL_H - QR_SIZE) * 0.5
-	draw_rect(Rect2(qr_x - 4.0, qr_y - 4.0, QR_SIZE + 8.0, QR_SIZE + 8.0), Color(1.0, 1.0, 1.0, 0.97 * a), true)
+	# 白底在二维码四周各留 8 世界像素（约 4 个模块宽）作静区，保证手机能稳定扫码
+	draw_rect(Rect2(qr_x - 8.0, qr_y - 8.0, QR_SIZE + 16.0, QR_SIZE + 16.0), Color(1.0, 1.0, 1.0, 0.97 * a), true)
 	var tex = b.get("tex")
 	if tex != null:
 		draw_texture_rect(tex, Rect2(qr_x, qr_y, QR_SIZE, QR_SIZE), false, Color(1.0, 1.0, 1.0, a))
