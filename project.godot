@@ -14,6 +14,9 @@ config/name="白夜行"
 run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon/icon_round.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.05, 0.06, 0.08, 1)
+boot_splash/fullsize=false
 
 [autoload]
 
