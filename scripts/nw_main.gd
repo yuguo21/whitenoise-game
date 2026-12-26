@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 ## 通用叙事场景（方案 B）：一个 myNoise 生成器 = 一个场景
 ## 场景根节点 metadata/cfg 指向 res://data/nw_<id>.json：
 ##   里面同时有 segs（预设顺序 + 中文名）、world（画面主题）、audio（标准 myNoise 配置）
@@ -273,7 +274,7 @@ func _process(dt: float) -> void:
 	if companion != null:
 		companion.set_silent(silent, seg)
 
-	cam_base_x = lerpf(cam_base_x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam_base_x = lerpf(cam_base_x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.x = cam_base_x + float(world.shake_x)
 	cam.position.y = 360.0 + float(world.shake_y)
 	world.cam_x = cam.get_screen_center_position().x

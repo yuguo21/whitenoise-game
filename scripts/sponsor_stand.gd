@@ -97,11 +97,48 @@ func _view_world_width() -> float:
 	return get_viewport_rect().size.x / z
 
 ## 宽屏保持左移 300 后的 INSET_RIGHT；窄屏按可见宽度收窄，保证两块立牌都在屏内（左侧留 10px 余量）
-func _inset() -> float:
-	var vw := _view_world_width()
+static func _inset_for_width(vw: float) -> float:
 	var wanted := maxf(30.0, INSET_RIGHT - maxf(0.0, 405.0 - vw) * 0.62)
 	var keep_visible := maxf(30.0, vw - 256.0)
 	return minf(wanted, keep_visible)
+
+func _inset() -> float:
+	return _inset_for_width(_view_world_width())
+
+## 主场景相机跟随目标：玩家从左侧走近并面向立牌、开着手电时，
+## 把镜头往右带一点，保证被照亮的收款码连同白底完整留在屏幕内（玩家也不会被推出左边界）。
+static func camera_target_x(host: Node, desired_x: float) -> float:
+	var cam = host.get("cam")
+	var player = host.get("player")
+	if not (cam is Camera2D) or player == null or not is_instance_valid(player):
+		return desired_x
+	var host2d := host as Node2D
+	if host2d == null:
+		return desired_x
+	var zoom_x := float(cam.zoom.x)
+	if zoom_x <= 0.001:
+		return desired_x
+	var vw := host2d.get_viewport_rect().size.x / zoom_x
+	if vw <= 1.0:
+		return desired_x
+	if not bool(host.get("lamp_on")):
+		return desired_x
+	var end_x := float(player.max_x)
+	var px := float(player.position.x)
+	if float(player.facing) <= 0.0 or px <= end_x - 620.0:
+		return desired_x
+	var right_card_right := end_x - _inset_for_width(vw) + QR_SIZE * 0.5 + 8.0
+	if px >= right_card_right:
+		return desired_x
+	var margin := 14.0
+	var need := right_card_right + margin - vw * 0.5
+	if need <= desired_x:
+		return desired_x
+	# 玩家左侧至少保留 28 世界像素（身体半宽约 10 + 安全边距）
+	var max_center := px + vw * 0.5 - 28.0
+	if max_center < desired_x:
+		return desired_x
+	return minf(need, max_center)
 
 func _head_max_w() -> float:
 	return minf(HEAD_MAX_W, maxf(200.0, _view_world_width() - 90.0))
@@ -122,6 +159,41 @@ func _illum(pos: Vector2, o: Vector2, beam_d: Vector2, half: float, beam_range: 
 	# 光照范围内直接显示清晰内容，不做边缘渐变/半透明模糊
 	return 1.0
 
+## 当前实际可见的世界矩形（按相机最终显示位置计算，包含边界限制与平滑结果）
+func _visible_world_rect() -> Rect2:
+	var host2d := host as Node2D
+	var cam = host.get("cam")
+	if host2d == null or not (cam is Camera2D):
+		return Rect2(-1e9, -1e9, 2e9, 2e9)
+	var center: Vector2 = cam.get_screen_center_position()
+	var vp := host2d.get_viewport_rect().size
+	var z: Vector2 = cam.zoom
+	var sz := Vector2(vp.x / maxf(z.x, 0.001), vp.y / maxf(z.y, 0.001))
+	return Rect2(center - sz * 0.5, sz)
+
+## 二维码白底（含 8 像素静区）在世界坐标中的矩形
+func _card_rect(cx: float) -> Rect2:
+	var top := GROUND_Y - LEG_H - PANEL_H
+	var qr_y := top + (PANEL_H - QR_SIZE) * 0.5
+	return Rect2(cx - QR_SIZE * 0.5 - 8.0, qr_y - 8.0, QR_SIZE + 16.0, QR_SIZE + 16.0)
+
+## 手电光锥是否照到二维码区域（中心、四角、四边中点任一落在光锥内就算照到）
+func _qr_in_beam(cx: float, o: Vector2, beam_d: Vector2, half: float, beam_range: float) -> bool:
+	var top := GROUND_Y - LEG_H - PANEL_H
+	var qx := cx - QR_SIZE * 0.5
+	var qy := top + (PANEL_H - QR_SIZE) * 0.5
+	var pts: Array[Vector2] = [
+		Vector2(cx, qy + QR_SIZE * 0.5),
+		Vector2(qx, qy), Vector2(qx + QR_SIZE, qy),
+		Vector2(qx, qy + QR_SIZE), Vector2(qx + QR_SIZE, qy + QR_SIZE),
+		Vector2(cx, qy), Vector2(cx, qy + QR_SIZE),
+		Vector2(qx, qy + QR_SIZE * 0.5), Vector2(qx + QR_SIZE, qy + QR_SIZE * 0.5),
+	]
+	for pt in pts:
+		if _illum(pt, o, beam_d, half, beam_range) > 0.5:
+			return true
+	return false
+
 func _process(dt: float) -> void:
 	if not enabled or host == null or not is_instance_valid(host):
 		return
@@ -140,12 +212,15 @@ func _process(dt: float) -> void:
 	var beam_half: float = flashlight.beam_half
 	var beam_range: float = flashlight.beam_range
 	var lamp_on := bool(host.get("lamp_on"))
+	# 只有白底二维码完整落在屏幕内才照亮，避免二维码被屏幕边缘切掉一半
+	var vis := _visible_world_rect().grow(-2.0)
 	for i in boards.size():
 		var b: Dictionary = boards[i]
 		var target := 0.0
 		if lamp_on:
-			var pos := Vector2(_board_x(i, end_x), GROUND_Y - LEG_H - PANEL_H * 0.5)
-			target = clampf(_illum(pos, o, beam_d, beam_half, beam_range), 0.0, 1.0)
+			var cx := _board_x(i, end_x)
+			if vis.encloses(_card_rect(cx)) and _qr_in_beam(cx, o, beam_d, beam_half, beam_range):
+				target = 1.0
 		b["a"] = target
 	queue_redraw()
 

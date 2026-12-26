@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## Dark Seas · 暗夜之海（myNoise customDarkWaters / Dark Seas）
@@ -239,7 +240,7 @@ func _process(dt: float) -> void:
 	noise.set_levels(preset_vecs[seg])
 
 	# 相机跟随（带风浪晃动）
-	cam_base_x = lerpf(cam_base_x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam_base_x = lerpf(cam_base_x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.x = cam_base_x + float(world.shake_x)
 	cam.position.y = 360.0 + float(world.shake_y)
 	# 天/海/船都靠 cam_x 摆位置

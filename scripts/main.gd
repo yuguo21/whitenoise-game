@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## 主场景：把天气、音频、画面串起来
@@ -253,7 +254,7 @@ func _process(dt: float) -> void:
 	wind = 0.22 + 0.68 * rain
 
 	# 相机跟随
-	cam.position.x = lerpf(cam.position.x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam.position.x = lerpf(cam.position.x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 
 	# 场景与雨
 	scenery.rain = rain

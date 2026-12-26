@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## Berber Tent · 月下帐篷
@@ -241,7 +242,7 @@ func _process(dt: float) -> void:
 	noise.set_levels(preset_vecs[seg])
 
 	# 相机跟随
-	cam.position.x = lerpf(cam.position.x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam.position.x = lerpf(cam.position.x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.y = 360.0
 	# 月亮、骆驼商队跟着相机（在 br_world 里按 cam_x 算位置）
 	world.cam_x = cam.get_screen_center_position().x

@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## Autumn Walk · 秋日漫步
@@ -238,7 +239,7 @@ func _process(dt: float) -> void:
 	noise.set_levels(preset_vecs[seg])
 
 	# 相机跟随
-	cam.position.x = lerpf(cam.position.x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam.position.x = lerpf(cam.position.x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.y = 360.0
 	# 天空/雾/落叶/乌鸦都靠 cam_x 摆位置，player_x 给乌鸦在玩家走近时飞起
 	world.cam_x = cam.get_screen_center_position().x

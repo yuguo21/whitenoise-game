@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## Black Hole · 夜路
@@ -223,7 +224,7 @@ func _process(dt: float) -> void:
 	depth = smoothstep(DEPTH_FROM, DEPTH_TO, player.position.x)
 
 	# 相机跟随
-	cam.position.x = lerpf(cam.position.x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam.position.x = lerpf(cam.position.x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.y = 360.0
 
 	# 夜路世界：深度、相机位置（眼睛一直在画面天上）、人物位置（眼珠盯着他）

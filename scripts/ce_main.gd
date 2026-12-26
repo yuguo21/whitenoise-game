@@ -1,4 +1,5 @@
 extends Node2D
+const SponsorLayout := preload("res://scripts/sponsor_stand.gd")
 
 const Store := preload("res://scripts/text_store.gd")
 ## Cinematic East · 东方电影（myNoise cinematicEasternSoundscapeGenerator / CINEMATIC）
@@ -236,7 +237,7 @@ func _process(dt: float) -> void:
 		_rig.sync(seg, preset_vecs[seg], preset_cn[clampi(seg, 0, preset_cn.size() - 1)])
 
 	# 相机跟随（带镜头震动）
-	cam_base_x = lerpf(cam_base_x, player.position.x, 1.0 - exp(-dt * 8.0))
+	cam_base_x = lerpf(cam_base_x, SponsorLayout.camera_target_x(self, player.position.x), 1.0 - exp(-dt * 8.0))
 	cam.position.x = cam_base_x + float(world.shake_x)
 	cam.position.y = 360.0 + float(world.shake_y)
 	world.cam_x = cam.get_screen_center_position().x
