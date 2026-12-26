@@ -1,9 +1,9 @@
 {
 "version": 1,
 "bases": [
-"https://gh-proxy.org/https://raw.githubusercontent.com/yuguo21/whitenoise-game/main",
-"https://raw.githubusercontent.com/yuguo21/whitenoise-game/main",
-"https://cdn.jsdelivr.net/gh/yuguo21/whitenoise-game@main"
+"https://gh-proxy.org/https://raw.githubusercontent.com/yuguo21/Symbio/main",
+"https://raw.githubusercontent.com/yuguo21/Symbio/main",
+"https://cdn.jsdelivr.net/gh/yuguo21/Symbio@main"
 ],
 "bundled": [
 "THUNDER",

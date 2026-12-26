@@ -26,7 +26,7 @@ BUNDLED = [
     "DUNGEON", "BERBER", "AUTUMN", "FORTRESS", "DARKSEAS",
 ]
 
-REPO = "yuguo21/whitenoise-game"
+REPO = "yuguo21/Symbio"
 RAW = "https://raw.githubusercontent.com/%s/main" % REPO
 BASES = [
     "https://gh-proxy.org/" + RAW,
