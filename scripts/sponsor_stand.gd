@@ -3,7 +3,7 @@ extends Node2D
 ## 路的尽头左右并排两块立牌：平时只是暗色立牌轮廓，手电光柱照到才显形：
 ##   · 每块牌子照出对应的收款码图片（来自 data/sponsor.json，图片放 assets/sponsor/）
 ##   · 牌子上方照出「感谢赞助」和「赞助满 299 元」的权益说明
-## 坐标全部相对路的尽头 player.max_x 计算（右牌在路尽头内侧 150px，左牌再往左 150px）
+## 坐标全部相对路的尽头 player.max_x 计算（右牌在路尽头内侧 420px，左牌再往左 130px；窄屏自动收窄）
 ## 支持命令行 --sponsor-cfg:<路径> 临时换一份配置（调试预览用）
 
 const CONFIG_PATH := "res://data/sponsor.json"
@@ -12,7 +12,7 @@ const PANEL_W := 112.0
 const PANEL_H := 104.0
 const LEG_H := 18.0
 const QR_SIZE := 84.0
-const INSET_RIGHT := 120.0   # 右立牌中心距路尽头（= 玩家 max_x）；竖屏可见宽度约 405 世界单位，两块牌和上方文字要一起落在画面里（累计比最初左移 50）
+const INSET_RIGHT := 420.0   # 右立牌中心距路尽头（= 玩家 max_x）；宽屏下在 120 基础上再左移 300（累计比最初左移 350），窄屏自动收窄避免出画
 const GAP := 130.0           # 两块立牌中心间距
 const FADE_SPEED := 7.0
 const HEAD_FONT_SIZE := 12
@@ -96,10 +96,12 @@ func _view_world_width() -> float:
 		return 405.0
 	return get_viewport_rect().size.x / z
 
-## 16:9 竖屏保持用户调好的 INSET_RIGHT；更长的屏幕适当内收，保证两块立牌都在屏内
+## 宽屏保持左移 300 后的 INSET_RIGHT；窄屏按可见宽度收窄，保证两块立牌都在屏内（左侧留 10px 余量）
 func _inset() -> float:
 	var vw := _view_world_width()
-	return maxf(30.0, INSET_RIGHT - maxf(0.0, 405.0 - vw) * 0.62)
+	var wanted := maxf(30.0, INSET_RIGHT - maxf(0.0, 405.0 - vw) * 0.62)
+	var keep_visible := maxf(30.0, vw - 256.0)
+	return minf(wanted, keep_visible)
 
 func _head_max_w() -> float:
 	return minf(HEAD_MAX_W, maxf(200.0, _view_world_width() - 90.0))
